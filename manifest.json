@@ -1,1 +1,1 @@
-{"name":"Кофейня — демо","short_name":"Кофейня","start_url":"./","display":"standalone","background_color":"#f6ead8","theme_color":"#c9702a","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png"}]}
+{"name":"Дымка — кофейня","short_name":"Дымка","start_url":"./","scope":"./","display":"standalone","background_color":"#f5f0f3","theme_color":"#f5f0f3","lang":"ru","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png","purpose":"any"}]}
