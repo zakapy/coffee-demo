@@ -171,9 +171,10 @@ input:focus,textarea:focus{border-color:var(--wine)}
 </style>
 </head>
 <body>
+<script src="js/core.js"></script>
 <div id="shell"><div id="view"></div><div id="tabs"></div><div id="layer"></div></div>
 <script>
-const DEV='zakapy',KEY='bezpovoda_app_v4';
+const DEV='zakapy';
 let UID=0;
 const COL={latte:'#c79a6e',cap:'#b07a4c',black:'#2f160c',tea:'#d9922f',sencha:'#bfa84a',cocoa:'#6b3a26'};
 function glass(layers,top,ice){
@@ -235,38 +236,11 @@ function twig(c){
   const fl=(x,y,r)=>`<g transform="translate(${x} ${y})" fill="#f8e6e2">${[0,72,144,216,288].map(a=>`<ellipse cx="0" cy="${-r}" rx="${r*.7}" ry="${r}" transform="rotate(${a})"/>`).join('')}<circle r="${r*.5}" fill="#d98f98"/></g>`;
   return `<svg viewBox="0 0 160 110" style="width:100%"><path d="M0 8q40 6 70 30t58 62" stroke="${c||'#2a0a11'}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M40 20q18-6 30 4M70 40q8-22 28-24M96 66q20-4 34 6" stroke="${c||'#2a0a11'}" stroke-width="1.6" fill="none"/>${fl(44,16,6)}${fl(72,22,5)}${fl(98,22,6)}${fl(70,40,5)}${fl(100,68,6)}${fl(128,76,5)}${fl(24,12,4)}</svg>`;
 }
-const seed=()=>({
-  cats:[{n:'Кофе',o:['size','milk','syrup','sugar','shot']},{n:'Не кофе',o:['size','milk','syrup']},{n:'Чай',o:['size','syrup','sugar','extra']},{n:'Десерты',o:['extra']}],
-  items:[
-    {id:1,img:'img/cap.jpg',c:'Кофе',n:'Капучино',a:'cap',d:'Плотная молочная пена и насыщенный эспрессо',p:290,on:1},
-    {id:2,img:'img/iced.jpg',c:'Кофе',n:'Айс латте',a:'iced',d:'Холодный кофе со льдом и мягким молоком',p:340,on:1},
-    {id:3,img:'img/raf.jpg',c:'Кофе',n:'Раф ванильный',a:'raf',d:'Нежный кофе с ванилью и воздушными сливками',p:360,on:1},
-    {id:4,img:'img/amer.jpg',c:'Кофе',n:'Американо',a:'americano',d:'Эспрессо, разведённый горячей водой',p:230,on:1},
-    {id:5,img:'img/latte.jpg',c:'Кофе',n:'Латте',a:'latte',d:'Много молока и бархатная текстура',p:310,on:1},
-    {id:6,img:'img/esp.jpg',c:'Кофе',n:'Эспрессо',a:'espresso',d:'Короткий, плотный, с золотистой кремой',p:160,on:1},
-    {id:7,img:'img/cocoa.jpg',c:'Не кофе',n:'Какао с маршмеллоу',a:'cocoa',d:'Густое какао из бельгийского шоколада',p:280,on:1},
-    {id:8,img:'img/matcha.jpg',c:'Не кофе',n:'Матча латте',a:'matcha',d:'Японский чай матча и молоко',p:340,on:1},
-    {id:9,img:'img/lem.jpg',c:'Не кофе',n:'Цитрусовый лимонад',a:'lemonade',d:'Освежающий, со льдом и свежими фруктами',p:260,on:1},
-    {id:10,img:'img/tea.jpg',c:'Чай',n:'Облепиховый',a:'tea',d:'Облепиха, имбирь и мёд',p:240,on:1},
-    {id:11,img:'img/sen.jpg',c:'Чай',n:'Сенча',a:'sencha',d:'Классический японский зелёный чай',p:190,on:1},
-    {id:12,img:'img/chz.jpg',c:'Десерты',n:'Чизкейк',a:'cake',d:'Нью-Йорк с ягодным соусом',p:310,on:1},
-    {id:13,img:'img/cro.jpg',c:'Десерты',n:'Круассан',a:'croissant',d:'Слоёный, со сливочным кремом',p:180,on:1}
-  ],
-  mods:{
-    sizes:[{id:'s',ml:300,p:0},{id:'m',ml:400,p:40},{id:'l',ml:500,p:80}],
-    milks:[{id:'std',n:'Обычное',p:0},{id:'lf',n:'Безлактозное',p:40},{id:'oat',n:'Овсяное',p:60},{id:'alm',n:'Миндальное',p:70},{id:'coc',n:'Кокосовое',p:70}],
-    syrups:['Карамель','Ваниль','Фундук','Солёная карамель','Лаванда','Кокос'],syrupP:40,shotP:60,
-    extras:[{id:'lemon',n:'Лимон',p:0,cats:['Чай']},{id:'honey',n:'Мёд',p:30,cats:['Чай']},{id:'mint',n:'Мята',p:0,cats:['Чай']},{id:'warm',n:'Подогреть',p:0,cats:['Десерты']},{id:'ice',n:'Шарик мороженого',p:70,cats:['Десерты']}]
-  },
-  bonus:{rates:[5,7,10],thresholds:[0,3000,8000],names:['Зерно','Эспрессо','Мокко'],maxPay:50,welcome:100},
-  banner:{t:'Сезонные новинки',s:'Зимние напитки уже в меню',item:3},
-  orders:[],nextId:101,favs:[],cart:[],user:null,mine:[]
-});
-let S;try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let S={...loadShop(),...loadGuest()};
+const save=()=>saveGuest(S);
+const saveAll=()=>{saveShop(S);saveGuest(S)};
+const reloadShop=()=>{Object.assign(S,loadShop())};
 const $=s=>document.querySelector(s);
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rub=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
 const pic=(i,sv)=>i.img?`<img src="${i.img}" alt="${esc(i.n)}" loading="lazy" onerror="this.outerHTML=art('${i.a}')">`:art(i.a);
 const BRAND='#безповода';
 const ic={
@@ -443,13 +417,13 @@ function cart(){
 }
 function cq(i,d){S.cart[i].qty+=d;if(S.cart[i].qty<=0)S.cart.splice(i,1);save();keepDraw()}
 function placeOrder(){
-  syncCart();if(!S.cart.length)return;
+  reloadShop();syncCart();if(!S.cart.length)return;
   if(!tbl){toast('Выберите стол или «С собой»');return}
   const c=calc(),u=S.user;
   const lines=S.cart.map(l=>{const it=itemOf(l.iid);return {n:it.n,a:it.a,img:it.img,qty:l.qty,unit:unit(l),opts:lineOpts(l),note:l.note}});
   const o={id:S.nextId++,table:tbl,lines,sum:c.sum,spent:c.spend,paid:c.pay,earn:c.earn,credited:false,pay:payM,st:0,t:Date.now(),name:u?u.name:'',phone:u?u.phone:'',note:gnote.trim()};
   if(u&&c.spend){u.bonus-=c.spend;u.hist.unshift({t:Date.now(),text:'Оплата бонусами, заказ №'+o.id,d:-c.spend})}
-  S.orders.push(o);S.mine.push(o.id);S.cart=[];gnote='';useBonus=false;save();
+  S.orders.push(o);S.mine.push(o.id);S.cart=[];gnote='';useBonus=false;saveAll();
   R.stack=[];R.route='order';R.p={id:o.id};draw();
 }
 function order(){
@@ -466,7 +440,7 @@ function order(){
   ${o.earn&&S.user?`<div class="hint" style="background:#f4e8da22;color:var(--cream)">★ ${o.credited?'Начислено':'Будет начислено'} ${o.earn} бонусов</div>`:''}
   ${!S.user?`<button class="pill o" style="margin-top:12px" onclick="go('bonus')">Создать бонусную карту</button>`:''}
   <button class="pill" style="margin-top:12px" onclick="tab('menu')">Заказать ещё</button>
-  <div style="color:#f4e8da88;margin-top:14px;text-align:center;font-size:13px">Статусы в демо меняются автоматически. Позже ими будет управлять бариста.</div></div>`;
+  <div style="color:#f4e8da88;margin-top:14px;text-align:center;font-size:13px">Статус обновляется сам, как только бариста отметит заказ.</div></div>`;
 }
 function bonus(){
   const u=S.user;
@@ -531,14 +505,17 @@ function notifs(){
   <button class="pill w" style="margin-top:16px" onclick="closeSheet()">Закрыть</button></div></div>`;
 }
 function tick(){
+  reloadShop();
+  const auto=!(S.live&&Date.now()-S.live<20000);   // если на смене есть бариста, статусы меняет он
   let ch=false;
   S.orders.forEach(o=>{
     if(!S.mine.includes(o.id)||o.st>=3)return;
-    const e=Date.now()-o.t,n=e>110000?3:e>30000?2:e>8000?1:0;
-    if(n!=o.st){o.st=n;ch=true;
-      if(n>=2&&!o.credited){o.credited=true;if(S.user&&o.earn){S.user.bonus+=o.earn;S.user.total+=o.paid;S.user.hist.unshift({t:Date.now(),text:'Заказ №'+o.id,d:o.earn})}}}
+    if(auto){const e=Date.now()-o.t,n=e>110000?3:e>30000?2:e>8000?1:0;if(n>o.st){o.st=n;ch=true}}
+    if(o.st>=2&&o.st<4&&!o.credited){o.credited=true;ch=true;if(S.user&&o.earn){S.user.bonus+=o.earn;S.user.total+=o.paid;S.user.hist.unshift({t:Date.now(),text:'Заказ №'+o.id,d:o.earn})}}
   });
-  if(ch){save();const a=document.activeElement;if(['order','home'].includes(R.route)&&!(a&&['INPUT','TEXTAREA'].includes(a.tagName)))keepDraw()}
+  const sig=JSON.stringify(S.orders.filter(o=>S.mine.includes(o.id)).map(o=>o.st));
+  if(sig!==tick.sig){tick.sig=sig;ch=true}
+  if(ch){saveAll();const a=document.activeElement;if(['order','home'].includes(R.route)&&!(a&&['INPUT','TEXTAREA'].includes(a.tagName)))keepDraw()}
 }
 setInterval(tick,2000);
 draw();
