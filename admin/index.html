@@ -128,7 +128,7 @@ function homeTab(){
   const cnt={...S.base};
   S.orders.filter(o=>o.st<4).forEach(o=>o.lines.forEach(l=>cnt[l.n]=(cnt[l.n]||0)+l.qty));
   const k={day:.08,week:.4,month:1.2,all:1}[period];
-  const price=n=>(S.items.find(i=>i.n==n)||{p:250}).p;
+  const price=n=>{const i=S.items.find(i=>i.n==n);return i?minPrice(i):250};
   const e=Object.entries(cnt).map(([n,v])=>[n,Math.round(v*k)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   const mx=e.length?e[0][1]:1,rev=e.reduce((a,[n,v])=>a+v*price(n),0),qty=e.reduce((a,x)=>a+x[1],0);
   const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],ti=(new Date().getDay()+6)%7;
@@ -154,26 +154,39 @@ function breaksCard(act){
 function setBrk(k,v){v=+v;mut(x=>{x.brk[k]=k=='count'?Math.max(0,Math.min(6,v||0)):Math.max(5,Math.min(120,v||30));logAct(x,'Владелец','Изменены лимиты перерывов')});touch();panel()}
 /* меню */
 function menuTab(){
-  return `<div class="card w"><h3 style="margin-bottom:6px">Позиции меню</h3>${S.items.map((i,x)=>`<details><summary><span>${i.img?`<img class="thumb" src="${esc(imgSrc(i.img))}" alt="">`:''}${esc(i.n)} <span class="mu">· ${esc(i.c)}</span></span><span>${rub(i.p)}${i.on?'':' · скрыто'}</span></summary>
-  <div style="padding:4px 0 14px"><label class="l">Название</label><input type="text" value="${esc(i.n)}" maxlength="40" onchange="editItem(${i.id},'n',this.value)">
-  <label class="l">Описание</label><input type="text" value="${esc(i.d)}" maxlength="120" onchange="editItem(${i.id},'d',this.value)">
-  <div class="grid2"><div><label class="l">Цена, ₽</label><input type="number" min="0" value="${i.p}" onchange="editItem(${i.id},'p',this.value)"></div><div><label class="l">Раздел</label><select onchange="editItem(${i.id},'c',this.value)">${S.cats.map(c=>`<option ${c.n==i.c?'selected':''}>${esc(c.n)}</option>`).join('')}</select></div></div>
-  <div class="row" style="border:0"><span>Показывать гостям</span><label class="tg"><input type="checkbox" ${i.on?'checked':''} onchange="editItem(${i.id},'on',this.checked?1:0)"><span></span></label></div>
-  <label class="l">Фото</label><input type="file" accept="image/*" onchange="photo(${i.id},this)"> <button class="btn sm red" style="margin-top:6px" onclick="delItem(${i.id})">Удалить позицию</button></div></details>`).join('')}</div>
-  <div class="card w"><h3 style="margin-bottom:6px">Новая позиция</h3><input type="text" id="nn" placeholder="Название" maxlength="40"><input type="number" id="np" placeholder="Цена, ₽" inputmode="numeric"><select id="nc">${S.cats.map(c=>`<option>${esc(c.n)}</option>`).join('')}</select><input type="text" id="nd" placeholder="Описание" maxlength="120"><button class="btn sm" onclick="addItem()">Добавить в меню</button></div>`;
+  const cats=S.cats.map(c=>c.n).filter(n=>S.items.some(i=>i.c==n));
+  return cats.map(cn=>`<div class="card w"><h3 style="margin-bottom:6px">${esc(cn)}</h3>${S.items.filter(i=>i.c==cn).map(i=>`<details><summary><span>${i.img?`<img class="thumb" src="${esc(imgSrc(i.img))}" alt="">`:''}${esc(i.n)}</span><span>${i.vs.length>1?'от ':''}${rub(minPrice(i))}${i.on?'':' · скрыто'}</span></summary>
+  <div style="padding:4px 0 14px"><label class="l">Название</label><input type="text" value="${esc(i.n)}" maxlength="60" onchange="editItem(${i.id},'n',this.value)">
+  <label class="l">Описание</label><input type="text" value="${esc(i.d)}" maxlength="160" onchange="editItem(${i.id},'d',this.value)">
+  <label class="l">Раздел</label><select onchange="editItem(${i.id},'c',this.value)">${S.cats.map(c=>`<option ${c.n==i.c?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
+  <label class="l">Варианты и цены, ₽</label>
+  ${i.vs.map((v,vi)=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="text" value="${esc(v.l)}" placeholder="Например: 350 мл" style="margin:0;flex:1" onchange="editVar(${i.id},${vi},'l',this.value)"><input type="number" min="0" value="${v.p}" style="margin:0;width:92px" onchange="editVar(${i.id},${vi},'p',this.value)">${i.alt?`<input type="number" min="0" value="${v.alt!=null?v.alt:v.p}" style="margin:0;width:92px" title="цена на альтернативном молоке" onchange="editVar(${i.id},${vi},'alt',this.value)">`:''}${i.vs.length>1?`<button class="btn sm red" style="margin:0" onclick="delVar(${i.id},${vi})">×</button>`:''}</div>`).join('')}
+  ${i.alt?'<p class="mu" style="margin-bottom:8px">Третье поле: цена на альтернативном молоке.</p>':''}
+  <button class="btn sm o" onclick="addVar(${i.id})">+ Вариант</button>
+  <div class="row"><span>Альтернативное молоко</span><label class="tg"><input type="checkbox" ${i.alt?'checked':''} onchange="setAlt(${i.id},this.checked)"><span></span></label></div>
+  <div class="row"><span>Показывать гостям</span><label class="tg"><input type="checkbox" ${i.on?'checked':''} onchange="editItem(${i.id},'on',this.checked?1:0)"><span></span></label></div>
+  <label class="l">Фото</label><input type="file" accept="image/*" onchange="photo(${i.id},this)"> <button class="btn sm red" style="margin-top:6px" onclick="delItem(${i.id})">Удалить позицию</button></div></details>`).join('')}</div>`).join('')+`
+  <div class="card w"><h3 style="margin-bottom:6px">Новая позиция</h3><input type="text" id="nn" placeholder="Название" maxlength="60"><div class="grid2"><input type="number" id="np" placeholder="Цена, ₽" inputmode="numeric"><input type="text" id="nv" placeholder="Объём или вариант (необязательно)"></div><select id="nc">${S.cats.map(c=>`<option>${esc(c.n)}</option>`).join('')}</select><input type="text" id="nd" placeholder="Описание" maxlength="160"><button class="btn sm" onclick="addItem()">Добавить в меню</button></div>`;
 }
 function editItem(id,k,v){
   mut(x=>{const i=x.items.find(i=>i.id==id);if(!i)return;
-    if(k=='p'){v=Math.round(+v);if(!(v>=0))return;if(v!=i.p)logAct(x,'Владелец',`Цена «${i.n}»: ${i.p} → ${v} ₽`)}
-    else if(k=='on'){logAct(x,'Владелец',`«${i.n}»: ${v?'показана гостям':'скрыта'}`)}
-    else{v=String(v).trim();if(!v&&k!='d')return}
+    if(k=='on'){logAct(x,'Владелец',`«${i.n}»: ${v?'показана гостям':'скрыта'}`)}
+    else{v=String(v).trim();if(!v&&k!='d')return;if(k=='c')logAct(x,'Владелец',`«${i.n}» перенесена в «${v}»`)}
     i[k]=v});touch();panel();
 }
+function editVar(id,vi,k,v){
+  mut(x=>{const i=x.items.find(i=>i.id==id),vv=i&&i.vs[vi];if(!vv)return;
+    if(k=='l'){vv.l=String(v).trim()}
+    else{v=Math.round(+v);if(!(v>=0))return;if(k=='p'&&v!=vv.p)logAct(x,'Владелец',`Цена «${i.n}${vv.l?' '+vv.l:''}»: ${vv.p} → ${v} ₽`);vv[k]=v}});touch();panel();
+}
+function addVar(id){mut(x=>{const i=x.items.find(i=>i.id==id),last=i.vs[i.vs.length-1];i.vs.push({l:'',p:last.p+50,...(i.alt?{alt:last.p+50+20}:{})})});panel()}
+function delVar(id,vi){mut(x=>{const i=x.items.find(i=>i.id==id);if(i.vs.length>1)i.vs.splice(vi,1)});panel()}
+function setAlt(id,on){mut(x=>{const i=x.items.find(i=>i.id==id);i.alt=on?1:0;i.vs.forEach(v=>{if(on&&v.alt==null)v.alt=v.p+30});logAct(x,'Владелец',`«${i.n}»: альтернативное молоко ${on?'включено':'выключено'}`)});panel()}
 function delItem(id){mut(x=>{const i=x.items.find(i=>i.id==id);if(i){x.items=x.items.filter(i=>i.id!=id);logAct(x,'Владелец','Удалена позиция «'+i.n+'»')}});panel()}
 function addItem(){
-  const n=$('#nn').value.trim(),p=Math.round(+$('#np').value);
+  const n=$('#nn').value.trim(),p=Math.round(+$('#np').value),vl=$('#nv').value.trim();
   if(!n)return toast('Введите название');if(!(p>0))return toast('Введите цену');
-  mut(x=>{x.items.push({id:Date.now(),img:'',c:$('#nc').value,n,a:'latte',d:$('#nd').value.trim()||'Новая позиция',p,on:1});logAct(x,'Владелец','Добавлена позиция «'+n+'»')});toast('Добавлено');panel();
+  mut(x=>{x.items.push({id:Date.now(),img:'',c:$('#nc').value,n,a:'latte',d:$('#nd').value.trim()||'Новая позиция',vs:[{l:vl,p}],on:1,ch:[]});logAct(x,'Владелец','Добавлена позиция «'+n+'»')});toast('Добавлено');panel();
 }
 function photo(id,inp){
   const f=inp.files[0];if(!f)return;
@@ -210,22 +223,26 @@ async function addStaff(){
 }
 /* настройки */
 function setTab(){
-  const m=S.mods,b=S.banner,bo=S.bonus;
+  const m=S.mods,b=S.banner,bo=S.bonus,k=S.kitchen||{limit:false,from:9,to:17};
   return `<div class="card w"><h3 style="margin-bottom:6px">Баннер на главной</h3><input type="text" value="${esc(b.t)}" maxlength="40" onchange="setB('t',this.value)" placeholder="Заголовок"><input type="text" value="${esc(b.s)}" maxlength="70" onchange="setB('s',this.value)" placeholder="Подпись"><label class="l">Какой напиток показывать</label><select onchange="setB('item',+this.value)">${S.items.map(i=>`<option value="${i.id}" ${i.id==b.item?'selected':''}>${esc(i.n)}</option>`).join('')}</select></div>
-  <div class="card w"><h3 style="margin-bottom:6px">Добавки и надбавки, ₽</h3>
-  ${m.sizes.map((z,i)=>`<div class="row"><span>Объём ${z.ml} мл</span><input class="pi" type="number" min="0" value="${z.p}" onchange="setMod('size',${i},this.value)"></div>`).join('')}
-  ${m.milks.map((z,i)=>`<div class="row"><span>Молоко: ${esc(z.n.toLowerCase())}</span><input class="pi" type="number" min="0" value="${z.p}" onchange="setMod('milk',${i},this.value)"></div>`).join('')}
+  <div class="card w"><h3 style="margin-bottom:6px">Разделы меню</h3>${S.cats.map((c,i)=>`<div class="row"><span>${esc(c.n)}${c.kitchen?' <span class="mu">· кухня</span>':''}${c.season?' <span class="mu">· сезонное</span>':''}</span><label class="tg"><input type="checkbox" ${c.on!==0?'checked':''} onchange="setCat(${i},this.checked)"><span></span></label></div>`).join('')}<p class="mu" style="margin-top:8px">Выключенный раздел скрыт у гостей.</p></div>
+  <div class="card w"><h3 style="margin-bottom:6px">Время работы кухни</h3><div class="row"><span>Ограничивать заказ блюд по времени</span><label class="tg"><input type="checkbox" ${k.limit?'checked':''} onchange="setKitchen('limit',this.checked)"><span></span></label></div><div class="grid2"><div><span class="mu">С, часов</span><input type="number" min="0" max="23" value="${k.from}" onchange="setKitchen('from',this.value)"></div><div><span class="mu">До, часов</span><input type="number" min="1" max="24" value="${k.to}" onchange="setKitchen('to',this.value)"></div></div><p class="mu">Завтраки, паста, боулы и вафли доступны гостям только в это время.</p></div>
+  <div class="card w"><h3 style="margin-bottom:6px">Добавки, ₽</h3>
   <div class="row"><span>Сироп (любой)</span><input class="pi" type="number" min="0" value="${m.syrupP}" onchange="setMod('syrup',0,this.value)"></div>
-  <div class="row"><span>Дополнительный шот</span><input class="pi" type="number" min="0" value="${m.shotP}" onchange="setMod('shot',0,this.value)"></div>
-  ${m.extras.map((z,i)=>`<div class="row"><span>${esc(z.n)}</span><input class="pi" type="number" min="0" value="${z.p}" onchange="setMod('extra',${i},this.value)"></div>`).join('')}</div>
+  ${m.extras.map((z,i)=>`<div class="row"><span>${esc(z.n)}</span><input class="pi" type="number" min="0" value="${z.p}" onchange="setMod('extra',${i},this.value)"></div>`).join('')}
+  <label class="l">Виды альтернативного молока (через запятую)</label><input type="text" value="${esc(m.altMilks.join(', '))}" onchange="setAltMilks(this.value)">
+  <p class="mu">Доплата за альтернативное молоко задаётся у каждой позиции в разделе «Меню».</p></div>
   <div class="card w"><h3 style="margin-bottom:6px">Бонусная система</h3>
   ${bo.names.map((n,i)=>`<div class="row"><span>Уровень «${esc(n)}»: начисление, %</span><input class="pi" type="number" min="0" max="30" value="${bo.rates[i]}" onchange="setBonus('rates',${i},this.value)"></div>`).join('')}
   ${bo.names.slice(1).map((n,i)=>`<div class="row"><span>Порог «${esc(n)}», ₽ потрачено</span><input class="pi" type="number" min="0" value="${bo.thresholds[i+1]}" onchange="setBonus('thresholds',${i+1},this.value)"></div>`).join('')}
   <div class="row"><span>Оплата бонусами, % заказа</span><input class="pi" type="number" min="0" max="100" value="${bo.maxPay}" onchange="setBonus('maxPay',0,this.value)"></div>
   <div class="row"><span>Приветственный бонус</span><input class="pi" type="number" min="0" value="${bo.welcome}" onchange="setBonus('welcome',0,this.value)"></div></div>`;
 }
+function setCat(i,on){mut(x=>{x.cats[i].on=on?1:0;logAct(x,'Владелец',`Раздел «${x.cats[i].n}»: ${on?'показан':'скрыт'}`)});touch()}
+function setKitchen(k,v){mut(x=>{x.kitchen=x.kitchen||{limit:true,from:9,to:17};if(k=='limit')x.kitchen.limit=!!v;else x.kitchen[k]=Math.max(0,Math.min(24,Math.round(+v)||0));logAct(x,'Владелец','Изменено время работы кухни')});toast('Сохранено');touch();panel()}
+function setAltMilks(v){const a=v.split(',').map(s=>s.trim()).filter(Boolean);if(!a.length)return toast('Нужен хотя бы один вид');mut(x=>{x.mods.altMilks=a;logAct(x,'Владелец','Изменены виды альтернативного молока')});toast('Сохранено');touch()}
 function setB(k,v){mut(x=>{x.banner[k]=v;logAct(x,'Владелец','Изменён баннер')});toast('Сохранено');touch()}
-function setMod(t,i,v){v=Math.max(0,Math.round(+v)||0);mut(x=>{const m=x.mods;if(t=='size')m.sizes[i].p=v;else if(t=='milk')m.milks[i].p=v;else if(t=='syrup')m.syrupP=v;else if(t=='shot')m.shotP=v;else m.extras[i].p=v;logAct(x,'Владелец','Изменена цена добавки')});toast('Сохранено');touch()}
+function setMod(t,i,v){v=Math.max(0,Math.round(+v)||0);mut(x=>{const m=x.mods;if(t=='syrup')m.syrupP=v;else m.extras[i].p=v;logAct(x,'Владелец','Изменена цена добавки')});toast('Сохранено');touch()}
 function setBonus(k,i,v){v=Math.max(0,Math.round(+v)||0);mut(x=>{if(Array.isArray(x.bonus[k]))x.bonus[k][i]=v;else x.bonus[k]=v;logAct(x,'Владелец','Изменены условия бонусов')});toast('Сохранено');touch()}
 /* журнал */
 function logTab(){

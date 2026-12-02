@@ -112,15 +112,17 @@ function openO(id){openOrd=openOrd==id?null:id;const o=S.orders.find(x=>x.id==id
 function nextSt(id){shopMut(x=>{const o=x.orders.find(o=>o.id==id);if(o&&o.st<3)o.st++;if(o&&o.st==2)logAct(x,me.name,'Заказ №'+id+' готов')});openOrd=null;touch();paint()}
 function cancelO(id){shopMut(x=>{const o=x.orders.find(o=>o.id==id);if(o&&o.st<3){o.st=4;logAct(x,me.name,'Отменён заказ №'+id)}});openOrd=null;touch();paint()}
 function stopCard(){
+  const cats=S.cats.map(c=>c.n).filter(n=>S.items.some(i=>i.c==n));
   return `<h2>Цены и стоп-лист</h2>
   ${me.price?'':'<div class="warn">Менять цены вам не разрешено. Стоп-лист доступен.</div>'}
-  <div class="card w">${S.items.map(i=>`<div class="row"><span>${esc(i.n)}</span><span style="display:flex;gap:12px;align-items:center"><input class="pi" type="number" inputmode="numeric" min="0" value="${i.p}" ${me.price?'':'disabled'} onchange="setP(${i.id},this)"><label class="tg" title="есть в наличии"><input type="checkbox" ${i.on?'checked':''} ${me.stop?'':'disabled'} onchange="tog(${i.id})"><span></span></label></span></div>`).join('')}<p class="mu" style="margin-top:8px">Переключатель: есть в наличии или закончилось.</p></div>`;
+  ${cats.map(c=>`<div class="card w"><h3 style="margin-bottom:4px">${esc(c)}</h3>${S.items.filter(i=>i.c==c).map(i=>`<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><div>${esc(i.n)}</div><div class="vp">${i.vs.map((v,vi)=>`<label class="vl"><span>${esc(v.l||'цена')}</span><input class="pi" type="number" inputmode="numeric" min="0" value="${v.p}" ${me.price?'':'disabled'} onchange="setP(${i.id},${vi},this)"></label>`).join('')}</div></div><label class="tg" title="есть в наличии"><input type="checkbox" ${i.on?'checked':''} ${me.stop?'':'disabled'} onchange="tog(${i.id})"><span></span></label></div>`).join('')}</div>`).join('')}
+  <p class="mu">Переключатель: есть в наличии или закончилось.</p>`;
 }
-function setP(id,el){
+function setP(id,vi,el){
   if(!refresh()||!me.price)return;
-  const v=Math.round(+el.value),i=S.items.find(i=>i.id==id);
-  if(!(v>=0)||v>99999){el.value=i.p;return toast('Введите корректную цену')}
-  if(v!=i.p){shopMut(x=>{const it=x.items.find(i=>i.id==id);logAct(x,me.name,`Цена «${it.n}»: ${it.p} → ${v} ₽`);it.p=v});toast('Цена обновлена');touch()}
+  const v=Math.round(+el.value),i=S.items.find(i=>i.id==id),cur=i&&i.vs[vi];if(!cur)return;
+  if(!(v>=0)||v>99999){el.value=cur.p;return toast('Введите корректную цену')}
+  if(v!=cur.p){shopMut(x=>{const it=x.items.find(i=>i.id==id),vv=it.vs[vi];logAct(x,me.name,`Цена «${it.n}${vv.l?' '+vv.l:''}»: ${vv.p} → ${v} ₽`);vv.p=v});toast('Цена обновлена');touch()}
 }
 function tog(id){if(!refresh()||!me.stop)return;shopMut(x=>{const i=x.items.find(i=>i.id==id);i.on=i.on?0:1;logAct(x,me.name,`«${i.n}»: ${i.on?'снова в наличии':'в стоп-листе'}`)});touch();paint()}
 /* перерывы */
