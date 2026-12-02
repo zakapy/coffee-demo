@@ -1,0 +1,11 @@
+{
+  "appId": "com.bezpovoda.coffee",
+  "appName": "Безповода",
+  "webDir": "www",
+  "backgroundColor": "#37090f",
+  "android": { "backgroundColor": "#37090f", "allowMixedContent": false },
+  "plugins": {
+    "StatusBar": { "style": "DARK", "backgroundColor": "#3f010e", "overlaysWebView": false },
+    "SplashScreen": { "launchShowDuration": 0 }
+  }
+}
