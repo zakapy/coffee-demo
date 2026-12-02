@@ -32,7 +32,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 @media(min-width:700px){body{padding:24px 0}#shell{height:min(900px,calc(100vh - 48px));border-radius:46px;box-shadow:0 30px 80px #0008}}
 .scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:calc(18px + env(safe-area-inset-top)) 20px calc(110px + env(safe-area-inset-bottom));scrollbar-width:none;animation:fade .3s ease}
 .scr::-webkit-scrollbar{display:none}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:.7;transform:translateY(6px)}to{opacity:1;transform:none}}
 .dark{background:radial-gradient(120% 70% at 20% 0%,var(--wine-l) 0%,var(--wine) 45%,var(--wine-d) 100%);color:var(--cream)}
 .noNav{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;min-height:40px}
@@ -253,7 +253,7 @@ const save=()=>saveGuest(S);
 const saveAll=()=>{saveShop(S);saveGuest(S)};
 const reloadShop=()=>{Object.assign(S,loadShop())};
 const $=s=>document.querySelector(s);
-const pic=(i,sv)=>i.img?`<img src="${i.img}" alt="${esc(i.n)}" loading="lazy" onerror="this.outerHTML=art('${i.a}')">`:art(i.a);
+const pic=(i,sv)=>i.img?`<img src="${i.img}" alt="${esc(i.n)}" decoding="sync" loading="lazy" onerror="this.outerHTML=art('${i.a}')">`:art(i.a);
 const BRAND='#безповода';
 const ic={
   home:'<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
@@ -293,7 +293,7 @@ function quickAdd(id,e){
   e&&e.stopPropagation();const it=itemOf(S,id);if(!it||!it.on)return;
   if(catClosed(S,it.c))return toast('Кухня сейчас закрыта');
   if((it.ch||[]).length)return openItem(id);
-  addLine(newLine(it));toast('«'+it.n+'» в корзине');keepDraw();
+  addLine(newLine(it));toast('«'+it.n+'» в корзине');paintTabs();
 }
 function level(u){let k=0;S.bonus.thresholds.forEach((t,i)=>{if(u.total>=t)k=i});return k}
 const maskPhone=p=>p.replace(/(\+7 \(\d{3}\)) \d{3}-(\d{2})-(\d{2})/,'$1 ***-$2-$3');
@@ -309,16 +309,22 @@ function qrSvg(seedStr){
   }
   return `<svg viewBox="0 0 21 21" shape-rendering="crispEdges">${s}${fin(0,0)}${fin(14,0)}${fin(0,14)}</svg>`;
 }
-function draw(){
+function paintTabs(){
+  const showTabs=['home','menu','cart','fav'].includes(R.route);
+  $('#tabs').innerHTML=showTabs?`<div class="tabs">${[['home','Главная','home'],['menu','Меню','grid'],['cart','Корзина','cart'],['fav','Избранное','heart']].map(([k,l,i])=>`<button class="${R.route==k?'on':''}" onclick="tab('${k}')">${svgi(i)}${l}${k=='cart'&&cartCount()?`<span class="bd">${cartCount()}</span>`:''}</button>`).join('')}</div>`:'';
+}
+/* animate=true только при смене экрана; при обновлении того же экрана анимации нет, иначе он мигает */
+function draw(animate=true){
   const r=R.route,v=$('#view');
   const fn={splash,home,menu,item,cart,fav,order,bonus,reg:regScr}[r]||home;
   const html=fn();if(typeof html!='string')return;
   v.innerHTML=html;
-  const showTabs=['home','menu','cart','fav'].includes(r);
-  $('#tabs').innerHTML=showTabs?`<div class="tabs">${[['home','Главная','home'],['menu','Меню','grid'],['cart','Корзина','cart'],['fav','Избранное','heart']].map(([k,l,i])=>`<button class="${R.route==k?'on':''}" onclick="tab('${k}')">${svgi(i)}${l}${k=='cart'&&cartCount()?`<span class="bd">${cartCount()}</span>`:''}</button>`).join('')}</div>`:'';
-  const sc=v.firstChild;if(sc&&R.keep!=null){sc.scrollTop=R.keep;R.keep=null}
+  const sc=v.firstChild;
+  if(sc&&!animate)sc.style.animation='none';
+  paintTabs();
+  if(sc&&R.keep!=null){sc.scrollTop=R.keep;R.keep=null}
 }
-function keepDraw(){const sc=$('#view').firstChild;R.keep=sc?sc.scrollTop:0;draw()}
+function keepDraw(){const sc=$('#view').firstChild;R.keep=sc?sc.scrollTop:0;draw(false)}
 function splash(){
   const sh=$('#shell'),narrow=sh&&sh.clientWidth/sh.clientHeight<0.5625;
   return `<button class="splash ${narrow?'fitw':''}" onclick="enter('home')" aria-label="Открыть меню"><img src="img/splash.webp" alt="Кофейня #безповода. Для вкусного кофе не нужен повод" width="1080" height="1920" fetchpriority="high"></button>`;
