@@ -168,6 +168,11 @@ input:focus,textarea:focus{border-color:var(--wine)}
 .ln .th{overflow:hidden}
 .oimg{width:150px;height:150px;border-radius:50%;overflow:hidden;margin:20px auto 0;border:3px solid #f4e8da44;box-shadow:0 14px 28px #0007}
 .oimg img{width:100%;height:100%;object-fit:cover;display:block}
+.splash{position:absolute;inset:0;border:0;padding:0;display:block;width:100%;background:#3a0a13;overflow:hidden;animation:fade .3s ease}
+.splash img{width:100%;height:100%;object-fit:cover;object-position:50% 100%;display:block}
+.splash.fitw img{position:absolute;left:0;bottom:0;height:auto}
+.splash.fitw{background:linear-gradient(90deg,#30090b,#370b0c 50%,#551816)}
+.splash.fitw img{-webkit-mask-image:linear-gradient(transparent,#000 90px);mask-image:linear-gradient(transparent,#000 90px)}
 </style>
 </head>
 <body>
@@ -256,7 +261,7 @@ const ic={
 const svgi=(n,st)=>`<svg viewBox="0 0 24 24"${st?` style="${st}"`:''}>${ic[n]}</svg>`;
 const R={route:'splash',p:{},stack:[]};
 let cat='Кофе',cust=null,query='',tbl=(new URLSearchParams(location.search).get('table')||'').replace(/\D/g,''),useBonus=false,gnote='',payM='cash',reg={step:1,name:'',birth:'',phone:'',agree:false,code:'',gen:'',err:''},hintOff=false;
-if(!(+tbl>=1&&+tbl<=8))tbl='';
+if(!(+tbl>=1&&+tbl<=7))tbl='';
 try{hintOff=sessionStorage.getItem('hint')=='1';if(sessionStorage.getItem('seen')=='1')R.route='home'}catch(e){}
 function go(route,p){R.stack.push({route:R.route,p:R.p});R.route=route;R.p=p||{};draw();const f=$('#view').firstChild;if(f)f.scrollTop=0}
 function tab(route){R.stack=[];R.route=route;R.p={};draw()}
@@ -312,14 +317,8 @@ function draw(){
 }
 function keepDraw(){const sc=$('#view').firstChild;R.keep=sc?sc.scrollTop:0;draw()}
 function splash(){
-  return `<div class="scr dark noNav" style="display:flex;flex-direction:column">
-  <div class="bar"><img class="logoimg" src="img/logo.png" alt="Кофейня #безповода"><button class="ib" onclick="enter('cart')" aria-label="Корзина">${svgi('bag')}</button></div>
-  <div class="h1" style="margin-top:14px">Кофе<br>на каждый<br>день</div>
-  <div class="sub">Авторские напитки, классика и сезонные новинки</div>
-  <button class="go" onclick="enter('home')" aria-label="Далее">${svgi('arrow')}</button>
-  <div class="himg" style="margin-top:auto;height:min(62vw,290px);-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 70%,transparent)">${pic(S.items[0])}</div>
-  <button class="pill" style="margin-top:10px;position:relative;z-index:2" onclick="enter('home')">в меню</button>
-  <div class="credit">разработка ${esc(DEV)}</div></div>`;
+  const sh=$('#shell'),narrow=sh&&sh.clientWidth/sh.clientHeight<0.5625;
+  return `<button class="splash ${narrow?'fitw':''}" onclick="enter('home')" aria-label="Открыть меню"><img src="img/splash.webp" alt="Кофейня #безповода. Для вкусного кофе не нужен повод" width="1080" height="1920" fetchpriority="high"></button>`;
 }
 function enter(r){try{sessionStorage.setItem('seen','1')}catch(e){};tab(r)}
 function installHint(){
@@ -405,7 +404,7 @@ function cart(){
   return `<div class="scr">${head('<span></span>')}<div class="h2">Корзина</div>
   <div class="box">${S.cart.map((l,i)=>{const it=itemOf(l.iid),op=lineOpts(l);return `<div class="ln"><div class="th">${pic(it)}</div><div style="flex:1;min-width:0"><b>${esc(it.n)}</b><div class="o">${op.map(x=>esc(x.t)+(x.p?' (+'+x.p+')':'')).join(' · ')}${l.note?'<br>«'+esc(l.note)+'»':''}</div><div class="sm"><button onclick="cq(${i},-1)">−</button>${l.qty}<button onclick="cq(${i},1)">+</button></div></div><b>${rub(unit(l)*l.qty)}</b></div>`}).join('')}</div>
   <div class="lab">Где вы сидите</div>
-  <div class="opts">${[1,2,3,4,5,6,7,8].map(n=>`<button class="opt ${tbl==n?'on':''}" onclick="tbl='${n}';keepDraw()">${n}</button>`).join('')}<button class="opt ${tbl=='take'?'on':''}" onclick="tbl='take';keepDraw()">С собой</button></div>
+  <div class="opts">${[1,2,3,4,5,6,7].map(n=>`<button class="opt ${tbl==n?'on':''}" onclick="tbl='${n}';keepDraw()">${n}</button>`).join('')}<button class="opt ${tbl=='take'?'on':''}" onclick="tbl='take';keepDraw()">С собой</button></div>
   <div class="lab">Оплата</div>
   <div class="opts"><button class="opt ${payM=='cash'?'on':''}" onclick="payM='cash';keepDraw()">На кассе<em>наличные / карта</em></button><button class="opt ${payM=='online'?'on':''}" onclick="payM='online';keepDraw()">Онлайн<em>демо</em></button></div>
   <div class="lab">Бонусы</div>
