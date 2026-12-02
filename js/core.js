@@ -1,6 +1,6 @@
 /* Общее ядро: данные кофейни, пароли, TOTP, QR. Подключается в гостевом приложении и в обеих панелях. */
-const SHOP_KEY='bezpovoda_shop_v2',GUEST_KEY='bezpovoda_guest_v2';
-const SHOP_FIELDS=['cats','items','mods','bonus','banner','orders','nextId','staff','breaks','brk','log','admin','base','week','live','demoStaff','kitchen'];
+const SHOP_KEY='bezpovoda_shop_v3',GUEST_KEY='bezpovoda_guest_v2';
+const SHOP_FIELDS=['groups','cats','items','mods','bonus','banner','orders','nextId','staff','breaks','brk','log','admin','base','week','live','demoStaff','kitchen'];
 const GUEST_FIELDS=['favs','cart','user','mine'];
 
 const ML=(ms,ps,alts)=>ms.map((m,i)=>({l:m+' мл',p:ps[i],...(alts?{alt:alts[i]}:{})}));
@@ -69,17 +69,18 @@ function seedShop(){
   add('Венские вафли','Вафля с форелью','wf2','Венская вафля, слабосолёная форель, яйцо пашот, огурец, салат, сыр, соус ореховый',V1(590));
   add('Венские вафли','Вафля с карамельным соусом и мороженым','wf3','Венская вафля, мороженое, карамельный соус',V1(430));
   return {
+    groups:['Напитки','Еда','Новогоднее'],
     cats:[
-      {n:'Кофе',o:['var','milk','syrup','sugar','extra'],on:1},
-      {n:'Новогоднее',o:['var','sugar','extra'],on:1,season:1},
-      {n:'Авторский кофе',o:['var','syrup','sugar','extra'],on:1},
-      {n:'Матча латте',o:['var','syrup','sugar','extra'],on:1},
-      {n:'Чай',o:['var','syrup','sugar','extra'],on:1},
-      {n:'Горячие напитки',o:['var','milk','syrup','sugar','extra'],on:1},
-      {n:'Завтраки',o:['var','extra'],on:1,kitchen:1},
-      {n:'Паста',o:['var'],on:1,kitchen:1},
-      {n:'Боулы и салаты',o:['var'],on:1,kitchen:1},
-      {n:'Венские вафли',o:['var'],on:1,kitchen:1}
+      {n:'Кофе',g:'Напитки',o:['var','milk','syrup','sugar','extra'],on:1},
+      {n:'Авторский кофе',g:'Напитки',o:['var','syrup','sugar','extra'],on:1},
+      {n:'Матча латте',g:'Напитки',o:['var','syrup','sugar','extra'],on:1},
+      {n:'Чай',g:'Напитки',o:['var','syrup','sugar','extra'],on:1},
+      {n:'Горячие напитки',g:'Напитки',o:['var','milk','syrup','sugar','extra'],on:1},
+      {n:'Завтраки',g:'Еда',o:['var','extra'],on:1,kitchen:1},
+      {n:'Паста',g:'Еда',o:['var'],on:1,kitchen:1},
+      {n:'Боулы и салаты',g:'Еда',o:['var'],on:1,kitchen:1},
+      {n:'Венские вафли',g:'Еда',o:['var'],on:1,kitchen:1},
+      {n:'Новогоднее',g:'Новогоднее',o:['var','sugar','extra'],on:1,season:1}
     ],
     items:I,
     mods:{
@@ -130,6 +131,7 @@ function lineOpts(S,l){
 }
 function unitPrice(S,l){const it=itemOf(S,l.iid);return it?it.vs[0].p+(lineOpts(S,l)||[]).reduce((a,x)=>a+x.p,0):0}
 function kitchenOpen(S,now){const k=S.kitchen;if(!k||!k.limit)return true;const d=now?new Date(now):new Date();const h=d.getHours()+d.getMinutes()/60;return h>=k.from&&h<k.to}
+const groupOf=(S,n)=>(S.cats.find(c=>c.n==n)||{}).g;
 const catClosed=(S,n)=>!!catOf(S,n).kitchen&&!kitchenOpen(S);
 const seedGuest=()=>({favs:[],cart:[],user:null,mine:[]});
 function pick(o,keys){const r={};keys.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r}

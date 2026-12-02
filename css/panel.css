@@ -111,3 +111,4 @@ summary::-webkit-details-marker{display:none}
 .vl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mu)}
 .vl .pi{width:78px;padding:7px 10px}
 .card h3{font-size:17px}
+.gt{font-family:var(--disp);font-weight:200;font-size:20px;text-transform:uppercase;margin:20px 4px 10px}

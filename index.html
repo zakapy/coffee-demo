@@ -176,6 +176,10 @@ input:focus,textarea:focus{border-color:var(--wine)}
 .kn{font-size:13.5px;color:var(--mu);background:var(--tile);border-radius:14px;padding:9px 14px;margin:0 0 12px;line-height:1.35}
 .kn.bad{background:#f3d3cd;color:var(--er)}
 .pill[disabled]{opacity:.45}
+.seg{display:flex;gap:4px;background:var(--tile);border-radius:30px;padding:5px;margin:0 0 12px}
+.seg button{flex:1;border:0;background:none;padding:12px 6px;border-radius:26px;font-size:16px;color:var(--ink);transition:.2s}
+.seg button.on{background:var(--wine);color:var(--cream)}
+.gh{font-family:var(--disp);font-weight:200;font-size:26px;text-transform:uppercase;letter-spacing:-.02em;margin:26px 0 4px}
 </style>
 </head>
 <body>
@@ -263,7 +267,7 @@ const ic={
 };
 const svgi=(n,st)=>`<svg viewBox="0 0 24 24"${st?` style="${st}"`:''}>${ic[n]}</svg>`;
 const R={route:'splash',p:{},stack:[]};
-let cat='Кофе',cust=null,query='',tbl=(new URLSearchParams(location.search).get('table')||'').replace(/\D/g,''),useBonus=false,gnote='',payM='cash',reg={step:1,name:'',birth:'',phone:'',agree:false,code:'',gen:'',err:''},hintOff=false;
+let cat='Кофе',grp='Напитки',cust=null,query='',tbl=(new URLSearchParams(location.search).get('table')||'').replace(/\D/g,''),useBonus=false,gnote='',payM='cash',reg={step:1,name:'',birth:'',phone:'',agree:false,code:'',gen:'',err:''},hintOff=false;
 if(!(+tbl>=1&&+tbl<=7))tbl='';
 try{hintOff=sessionStorage.getItem('hint')=='1';if(sessionStorage.getItem('seen')=='1')R.route='home'}catch(e){}
 function go(route,p){R.stack.push({route:R.route,p:R.p});R.route=route;R.p=p||{};draw();const f=$('#view').firstChild;if(f)f.scrollTop=0}
@@ -275,6 +279,10 @@ const syncCart=()=>{S.cart=S.cart.filter(l=>{const i=itemOf(S,l.iid);return i&&i
 const unit=l=>unitPrice(S,l);
 const cartSum=()=>S.cart.reduce((a,l)=>a+unit(l)*l.qty,0);
 const cartCount=()=>S.cart.reduce((a,l)=>a+l.qty,0);
+const visGroups=()=>S.groups.filter(g=>visCats().some(n=>catOf(S,n).g==g));
+const grpCats=g=>visCats().filter(n=>catOf(S,n).g==g);
+function setGrp(g){grp=g;cat=grpCats(g)[0];keepDraw()}
+const seg=()=>{const gs=visGroups();return gs.length>1?`<div class="seg">${gs.map(g=>`<button class="${g==grp?'on':''}" onclick="setGrp('${esc(g)}')">${esc(g)}</button>`).join('')}</div>`:''};
 const visCats=()=>S.cats.filter(c=>c.on!==0&&S.items.some(i=>i.c==c.n)).map(c=>c.n);
 const kitchenNote=n=>{const c=catOf(S,n);if(!c.kitchen||!S.kitchen||!S.kitchen.limit)return '';const closed=!kitchenOpen(S);return `<div class="kn ${closed?'bad':''}">${closed?'Кухня закрыта. Блюда можно заказать':'Кухня работает'} с ${S.kitchen.from}:00 до ${S.kitchen.to}:00</div>`};
 function addLine(c){
@@ -330,7 +338,8 @@ function card(i){
 const head=right=>`<div class="bar"><div class="logo">${BRAND}</div>${right}</div>`;
 function home(){
   syncCart();
-  const cats=visCats();
+  const gs=visGroups();if(!gs.includes(grp))grp=gs[0];
+  const cats=grpCats(grp);
   if(!cats.includes(cat))cat=cats[0];
   const act=S.orders.filter(o=>S.mine.includes(o.id)&&o.st<3).slice(-1)[0];
   const bi=itemOf(S,S.banner.item);
@@ -340,7 +349,8 @@ function home(){
   ${act?`<button class="strip" onclick="go('order',{id:${act.id}})"><div style="flex:1"><b>Заказ №${act.id}</b><span>${['Принят','Готовится','Готов, заберите'][act.st]}</span></div>${svgi('arrow','width:22px;height:22px;stroke:#f4e8da;fill:none;stroke-width:1.6')}</button>`:''}
   <div class="ban"><h3>${esc(S.banner.t)}</h3><p>${esc(S.banner.s)}</p><div class="art">${pic(bi||S.items[0])}</div><button class="go" onclick="${bi?`openItem(${bi.id})`:`tab('menu')`}" aria-label="Открыть">${svgi('arrow')}</button></div>
   ${S.user?`<button class="bonus" onclick="go('bonus')"><div class="st">★</div><div><b>${S.user.bonus} бонусов</b><span>Уровень «${S.bonus.names[level(S.user)]}» · начисляем ${S.bonus.rates[level(S.user)]}%</span></div></button>`:`<button class="bonus" onclick="go('bonus')"><div class="st">★</div><div><b>Бонусная карта</b><span>Создайте, чтобы копить баллы за заказы</span></div></button>`}
-  <div class="cats">${cats.map(c=>`<button class="cat ${c==cat?'on':''}" onclick="cat='${esc(c)}';keepDraw()">${esc(c)}</button>`).join('')}</div>
+  ${seg()}
+  ${cats.length>1?`<div class="cats">${cats.map(c=>`<button class="cat ${c==cat?'on':''}" onclick="cat='${esc(c)}';keepDraw()">${esc(c)}</button>`).join('')}</div>`:''}
   ${kitchenNote(cat)}<div class="grid">${S.items.filter(i=>i.c==cat).map(card).join('')}</div>
   <div class="credit">разработка ${esc(DEV)}</div></div>`;
 }
@@ -351,8 +361,11 @@ function menu(){
   <div id="ml">${menuHtml(S.items.filter(i=>!q||i.n.toLowerCase().includes(q)))}</div></div>`;
 }
 function menuHtml(list){
-  const cs=visCats().filter(n=>list.some(i=>i.c==n));
-  return cs.map(c=>`<div class="lab">${esc(c)}</div>${kitchenNote(c)}<div class="grid">${list.filter(i=>i.c==c).map(card).join('')}</div>`).join('')||'<div class="empty">Ничего не нашлось</div>';
+  const out=visGroups().map(g=>{
+    const cs=grpCats(g).filter(n=>list.some(i=>i.c==n));if(!cs.length)return '';
+    return `<div class="gh">${esc(g)}</div>`+cs.map(c=>`${cs.length>1||g=='Еда'?`<div class="lab">${esc(c)}</div>`:''}${kitchenNote(c)}<div class="grid">${list.filter(i=>i.c==c).map(card).join('')}</div>`).join('');
+  }).join('');
+  return out||'<div class="empty">Ничего не нашлось</div>';
 }
 function menuList(){const q=query.trim().toLowerCase();$('#ml').innerHTML=menuHtml(S.items.filter(i=>!q||i.n.toLowerCase().includes(q)))}
 function openItem(id){const it=itemOf(S,id);if(!it||!it.on)return;cust=newLine(it);go('item',{id})}

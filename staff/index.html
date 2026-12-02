@@ -112,10 +112,10 @@ function openO(id){openOrd=openOrd==id?null:id;const o=S.orders.find(x=>x.id==id
 function nextSt(id){shopMut(x=>{const o=x.orders.find(o=>o.id==id);if(o&&o.st<3)o.st++;if(o&&o.st==2)logAct(x,me.name,'Заказ №'+id+' готов')});openOrd=null;touch();paint()}
 function cancelO(id){shopMut(x=>{const o=x.orders.find(o=>o.id==id);if(o&&o.st<3){o.st=4;logAct(x,me.name,'Отменён заказ №'+id)}});openOrd=null;touch();paint()}
 function stopCard(){
-  const cats=S.cats.map(c=>c.n).filter(n=>S.items.some(i=>i.c==n));
+  const cats=S.cats.map(c=>c.n).filter(n=>S.items.some(i=>i.c==n)),gh={};
   return `<h2>Цены и стоп-лист</h2>
   ${me.price?'':'<div class="warn">Менять цены вам не разрешено. Стоп-лист доступен.</div>'}
-  ${cats.map(c=>`<div class="card w"><h3 style="margin-bottom:4px">${esc(c)}</h3>${S.items.filter(i=>i.c==c).map(i=>`<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><div>${esc(i.n)}</div><div class="vp">${i.vs.map((v,vi)=>`<label class="vl"><span>${esc(v.l||'цена')}</span><input class="pi" type="number" inputmode="numeric" min="0" value="${v.p}" ${me.price?'':'disabled'} onchange="setP(${i.id},${vi},this)"></label>`).join('')}</div></div><label class="tg" title="есть в наличии"><input type="checkbox" ${i.on?'checked':''} ${me.stop?'':'disabled'} onchange="tog(${i.id})"><span></span></label></div>`).join('')}</div>`).join('')}
+  ${S.groups.map(g=>{const cs=cats.filter(c=>S.cats.find(x=>x.n==c).g==g);return cs.length?`<h3 class="gt">${esc(g)}</h3>`+cs.map(c=>`<div class="card w"><h3 style="margin-bottom:4px">${esc(c)}</h3>${S.items.filter(i=>i.c==c).map(i=>`<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><div>${esc(i.n)}</div><div class="vp">${i.vs.map((v,vi)=>`<label class="vl"><span>${esc(v.l||'цена')}</span><input class="pi" type="number" inputmode="numeric" min="0" value="${v.p}" ${me.price?'':'disabled'} onchange="setP(${i.id},${vi},this)"></label>`).join('')}</div></div><label class="tg" title="есть в наличии"><input type="checkbox" ${i.on?'checked':''} ${me.stop?'':'disabled'} onchange="tog(${i.id})"><span></span></label></div>`).join('')}</div>`).join(''):''}).join('')}
   <p class="mu">Переключатель: есть в наличии или закончилось.</p>`;
 }
 function setP(id,vi,el){
