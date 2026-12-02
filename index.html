@@ -339,7 +339,7 @@ function installHint(){
 }
 function card(i){
   const closed=catClosed(S,i.c),price=(i.vs.length>1?'от ':'')+rub(minPrice(i));
-  return `<div class="cd ${i.on&&!closed?'':'off'}"><button class="cd" style="width:100%" onclick="openItem(${i.id})"><div class="im">${pic(i)}</div><div class="nm">${esc(i.n)}</div></button><div class="rw"><span class="pr">${i.on?(closed?'кухня закрыта':price):'нет в наличии'}</span>${i.on&&!closed?`<button class="pl" onclick="quickAdd(${i.id},event)" aria-label="Добавить">+</button>`:''}</div></div>`;
+  return `<div class="cd ${i.on&&!closed?'':'off'}"><button class="cd" style="width:100%" onclick="openItem(${i.id})"><div class="im">${pic(i)}</div><div class="nm">${esc(i.n)}</div></button><div class="rw"><span class="pr">${i.on?(closed?'кухня закрыта':price):'нет в наличии'}</span>${i.on&&!closed?`<button class="pl" onclick="openItem(${i.id})" aria-label="Выбрать и добавить">+</button>`:''}</div></div>`;
 }
 const head=right=>`<div class="bar"><div class="logo">${BRAND}</div>${right}</div>`;
 function home(){
