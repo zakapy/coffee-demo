@@ -1,6 +1,7 @@
 'use strict';
 // Бэкенд регистрации по номеру телефона (SMS-код через SMS Aero).
 // Запуск: SMSAERO_EMAIL=... SMSAERO_API_KEY=... node server/server.js  (Node >= 22.13)
+require('./env');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const fs = require('node:fs');

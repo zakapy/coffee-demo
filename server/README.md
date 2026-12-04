@@ -21,3 +21,13 @@
 
 ## Дальше
 Для боевого режима нужна подпись отправителя, одобренная в SMS Aero (по умолчанию тестовая «SMS Aero»), и HTTPS.
+
+## Боевой запуск и секреты
+API-ключ хранится зашифрованным (`.env.live.example`, AES-256-GCM, scrypt). Расшифровывается парольной фразой `APP_SECRET`,
+которую нельзя коммитить.
+
+    cp .env.live.example .env     # вписать SMSAERO_EMAIL и APP_SECRET
+    node server/server.js         # открыть http://localhost:3000
+
+Зашифровать другой ключ: `SECRET_PASS=<фраза> node server/encrypt-secret.js <ключ>`.
+`.env` в `.gitignore`. Каждая регистрация отправляет реальное SMS (тариф SMS Aero).

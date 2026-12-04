@@ -1,10 +1,20 @@
 'use strict';
 // Клиент SMS Aero API v2 (https://smsaero.ru/integration/documentation/api/)
 // Авторизация: HTTP Basic, логин = email аккаунта, пароль = API-ключ.
+require('./env');
+const { decrypt, isEnc } = require('./secret');
 const GATE = process.env.SMSAERO_GATE || 'https://gate.smsaero.ru/v2';
 
+// SMSAERO_API_KEY может быть открытым или зашифрованным (enc:v1:..., парольная фраза в APP_SECRET)
+function apiKey() {
+  const v = process.env.SMSAERO_API_KEY;
+  if (!isEnc(v)) return v;
+  if (!process.env.APP_SECRET) throw new Error('APP_SECRET нужен для расшифровки SMSAERO_API_KEY');
+  try { return decrypt(v, process.env.APP_SECRET); } catch (e) { throw new Error('не удалось расшифровать SMSAERO_API_KEY (неверный APP_SECRET)'); }
+}
+
 async function call(path, params) {
-  const email = process.env.SMSAERO_EMAIL, key = process.env.SMSAERO_API_KEY;
+  const email = process.env.SMSAERO_EMAIL, key = apiKey();
   if (!email || !key) throw new Error('SMSAERO_EMAIL / SMSAERO_API_KEY не заданы');
   const url = new URL(GATE + path);
   for (const [k, v] of Object.entries(params || {})) url.searchParams.set(k, v);
