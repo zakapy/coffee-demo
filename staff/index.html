@@ -128,6 +128,7 @@ function scDraw(){
     scShell(`<div class="okmark">✓</div><h3 style="text-align:center;margin-top:10px">Бонусы начислены</h3>
       <div class="kv"><span>Гость</span><b>${esc(r.name)}</b></div><div class="kv"><span>Сумма заказа</span><b>${rub(r.amount)}</b></div>
       <div class="kv"><span>Начислено</span><b>+${r.earn}</b></div><div class="kv"><span>Баланс гостя</span><b>${r.bonus}</b></div>
+      ${r.claim?`<div class="warnb" style="text-align:center">Если бонусы не появились у гостя сами (у него другое устройство), продиктуйте код начисления. Гость вводит его на экране карты.<div class="big" style="font-size:26px;letter-spacing:.06em">${r.claim}</div></div>`:''}
       <button class="btn full" style="margin-top:14px" onclick="openScan()">Сканировать следующего</button><button class="btn o full" style="margin-top:8px" onclick="closeScan()">Закрыть</button>`);
   }else if(sc.step=='load')scShell(`<h3>Проверяем карту…</h3><p class="mu">Секунду</p>`);
 }
@@ -162,16 +163,20 @@ function demoLookup(txt){
   used.push(p.k);localStorage.setItem('bz_demo_qrused',JSON.stringify(used.slice(-50)));
   const B=loadShop().bonus,rates=B.rates,th=B.thresholds;let k=0;th.forEach((t,i)=>{if(p.t>=t)k=i});
   const acc=lsj('bz_demo_acc',[]).filter(a=>a.c==p.c),last=acc[acc.length-1],d=new Date();
-  return {demo:true,ticket:'D:'+p.c+':'+Date.now()+':'+Math.random().toString(36).slice(2,8),bigAmount:3000,maxAmount:20000,
+  return {demo:true,ticket:'D:'+p.c+':'+Date.now()+':'+Math.random().toString(36).slice(2,6),bigAmount:3000,maxAmount:20000,
     user:{name:p.n,phone:String(p.p).replace(/(\+7 \(\d{3}\)) \d{3}-(\d{2})-(\d{2})/,'$1 ***-$2-$3'),level:B.names[k],rate:rates[k],bonus:p.b,total:p.t,visits:acc.length,since:p.s,
       birthdayToday:String(p.d).slice(5)==String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),last:last?{amount:last.amount,earn:last.earn,t:last.t}:null}};
 }
+const cardTag=c=>{let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))>>>0;return h.toString(36).padStart(3,'0').slice(-3).toUpperCase()};
+const chk36=t=>{let n=0;for(const ch of t)n+=parseInt(ch,36);return (n%36).toString(36).toUpperCase()};
 function demoAccrue(amount){
   const dd=sc.d,u=dd.user,cid=dd.ticket.split(':')[1],list=lsj('bz_demo_acc',[]);
   if(list.some(a=>a.id==dd.ticket))throw demoErr('Это начисление уже выполнено','done');
   const earn=Math.floor(amount*u.rate/100);
-  list.push({id:dd.ticket,c:cid,amount,earn,t:Date.now()});localStorage.setItem('bz_demo_acc',JSON.stringify(list.slice(-100)));
-  return {ok:true,earn,amount,bonus:u.bonus+earn,name:u.name};
+  const nonce=dd.ticket.split(':')[3].toUpperCase();
+  list.push({id:dd.ticket,n:nonce,c:cid,amount,earn,t:Date.now()});localStorage.setItem('bz_demo_acc',JSON.stringify(list.slice(-100)));
+  const raw=cardTag(cid)+nonce+amount.toString(36).toUpperCase().padStart(4,'0')+earn.toString(36).toUpperCase().padStart(4,'0'),code=raw+chk36(raw);
+  return {ok:true,earn,amount,bonus:u.bonus+earn,name:u.name,claim:code.match(/.{1,4}/g).join('-')};
 }
 async function scLookup(qr){
   sc.step='load';scDraw();
