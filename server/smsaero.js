@@ -1,0 +1,31 @@
+'use strict';
+// Клиент SMS Aero API v2 (https://smsaero.ru/integration/documentation/api/)
+// Авторизация: HTTP Basic, логин = email аккаунта, пароль = API-ключ.
+const GATE = process.env.SMSAERO_GATE || 'https://gate.smsaero.ru/v2';
+
+async function call(path, params) {
+  const email = process.env.SMSAERO_EMAIL, key = process.env.SMSAERO_API_KEY;
+  if (!email || !key) throw new Error('SMSAERO_EMAIL / SMSAERO_API_KEY не заданы');
+  const url = new URL(GATE + path);
+  for (const [k, v] of Object.entries(params || {})) url.searchParams.set(k, v);
+  const res = await fetch(url, {
+    headers: { Authorization: 'Basic ' + Buffer.from(email + ':' + key).toString('base64'), Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  });
+  let body = null;
+  try { body = await res.json(); } catch (e) {}
+  if (!res.ok || !body || body.success !== true) {
+    const err = new Error('SMS Aero: ' + ((body && body.message) || 'HTTP ' + res.status));
+    err.status = res.status; throw err;
+  }
+  return body.data;
+}
+
+// number — только цифры, формат 79001234567
+async function sendSms(number, text) {
+  const path = process.env.SMSAERO_TEST === '1' ? '/sms/testsend' : '/sms/send';
+  return call(path, { number, text, sign: process.env.SMSAERO_SIGN || 'SMS Aero' });
+}
+const checkAuth = () => call('/auth');
+const balance = () => call('/balance');
+module.exports = { sendSms, checkAuth, balance };

@@ -491,7 +491,7 @@ function regScr(){
   ${r.err?`<div class="err">${r.err}</div>`:''}
   <button class="pill w" onclick="sendCode()">Получить код</button>`;
   else if(r.step==2)h+=`<div class="h2">Код из SMS</div><p class="mu">Мы отправили код на ${esc(r.phone)}</p>
-  <div class="demo"><b>Демо-режим.</b> SMS пока не отправляются. Ваш код: <b style="font-size:17px;letter-spacing:.1em">${r.gen}</b></div>
+  ${r.gen?`<div class="demo"><b>Демо-режим.</b> SMS не отправляются. Ваш код: <b style="font-size:17px;letter-spacing:.1em">${r.gen}</b></div>`:''}
   <div class="code"><input type="text" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••" value="${esc(r.code)}" oninput="this.value=this.value.replace(/\\D/g,'');reg.code=this.value"></div>
   ${r.err?`<div class="err">${r.err}</div>`:''}
   <button class="pill w" onclick="confirmCode()">Подтвердить</button>
@@ -499,20 +499,51 @@ function regScr(){
   else h+=`<div style="text-align:center;padding-top:40px"><div style="font-size:60px">★</div><div class="h2" style="margin-top:14px">Карта создана</div><p class="mu" style="max-width:280px;margin:0 auto 20px">Начислили ${S.bonus.welcome} приветственных бонусов. Теперь баллы копятся с каждого заказа.</p></div><button class="pill w" onclick="R.stack=[];R.route='bonus';draw()">Открыть карту</button><button class="pill o" style="margin-top:10px" onclick="tab('menu')">Заказать кофе</button>`;
   return h+'</div>';
 }
-function sendCode(){
+/* API регистрации: при недоступном сервере (статический хостинг) работает демо-режим */
+async function api(path,body){
+  const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!j)throw new Error('offline');
+  if(!r.ok)throw Object.assign(new Error(j.error||'Ошибка'),{api:true});
+  return j;
+}
+let regBusy=false;
+async function sendCode(){
   const r=reg;r.name=r.name.trim();
   const digits=r.phone.replace(/\D/g,'');
   if(r.name.length<2)r.err='Введите имя';
   else if(!r.birth||new Date(r.birth)>new Date()||new Date(r.birth)<new Date('1920-01-01'))r.err='Укажите дату рождения';
   else if(digits.length!=11)r.err='Введите номер полностью';
   else if(!r.agree)r.err='Нужно согласие на обработку данных';
-  else{r.err='';r.gen=String(Math.floor(1000+Math.random()*9000));r.step=2;r.code=''}
+  else{
+    if(regBusy)return;regBusy=true;r.err='';
+    try{
+      const j=await api('auth/send-code',{phone:r.phone,name:r.name,birth:r.birth,agree:true});
+      r.demo=false;r.gen=j.devCode||'';r.step=2;r.code=''
+    }catch(e){
+      if(e.api)r.err=esc(e.message);
+      else{r.demo=true;r.gen=String(Math.floor(1000+Math.random()*9000));r.step=2;r.code=''}   // сервера нет: демо
+    }
+    regBusy=false;
+  }
   keepDraw();
 }
-function confirmCode(){
+async function confirmCode(){
   const r=reg;
-  if(r.code!==r.gen){r.err='Неверный код, попробуйте ещё раз';return keepDraw()}
-  S.user={name:r.name,birth:r.birth,phone:r.phone,bonus:S.bonus.welcome,total:0,hist:[{t:Date.now(),text:'Приветственный бонус',d:S.bonus.welcome}],since:Date.now()};
+  if(regBusy)return;
+  if(r.demo){
+    if(r.code!==r.gen){r.err='Неверный код, попробуйте ещё раз';return keepDraw()}
+    S.user={name:r.name,birth:r.birth,phone:r.phone,bonus:S.bonus.welcome,total:0,hist:[{t:Date.now(),text:'Приветственный бонус',d:S.bonus.welcome}],since:Date.now()};
+  }else{
+    regBusy=true;
+    try{
+      const j=await api('auth/verify',{phone:r.phone,code:r.code});
+      try{localStorage.setItem('bz_token',j.token)}catch(e){}
+      const u=j.user;
+      S.user={name:u.name,birth:u.birth,phone:fmtPhone(u.phone),bonus:u.bonus,total:u.total,hist:[{t:u.since,text:'Приветственный бонус',d:u.bonus}],since:u.since};
+    }catch(e){regBusy=false;r.err=e.api?esc(e.message):'Нет связи с сервером';return keepDraw()}
+    regBusy=false;
+  }
   save();r.step=3;r.err='';keepDraw();
 }
 function notifs(){
