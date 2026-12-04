@@ -132,3 +132,10 @@ summary::-webkit-details-marker{display:none}
 .scan .big{font-family:var(--disp);font-weight:300;font-size:40px;text-align:center;margin:8px 0 2px}
 .scan .words{text-align:center;color:var(--mu);font-size:15px;margin-bottom:10px}
 .scan .okmark{font-size:64px;text-align:center;color:var(--ok);line-height:1}
+
+/* ---------- крупная кнопка сканера ---------- */
+.scanbar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:26px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#f4e8da00,var(--cream) 45%);display:flex;justify-content:center;pointer-events:none}
+.scanbtn{pointer-events:auto;width:100%;max-width:560px;height:66px;border:0;border-radius:34px;background:var(--wine);color:var(--cream);font-size:20px;display:flex;align-items:center;justify-content:center;gap:14px;box-shadow:0 10px 28px #4b121f66;transition:transform .12s}
+.scanbtn:active{transform:scale(.97)}
+.scanbtn svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wrap{padding-bottom:130px}

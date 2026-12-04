@@ -170,7 +170,19 @@ input:focus,textarea:focus{border-color:var(--wine)}
 .ln .th{overflow:hidden}
 .oimg{width:150px;height:150px;border-radius:50%;overflow:hidden;margin:20px auto 0;border:3px solid #f4e8da44;box-shadow:0 14px 28px #0007}
 .oimg img{width:100%;height:100%;object-fit:cover;display:block}
-.splash{position:absolute;inset:0;border:0;padding:0;display:block;width:100%;background:#3a0a13;overflow:hidden;animation:fade .3s ease}
+.splash{position:absolute;inset:0;border:0;padding:0;display:block;width:100%;background:#3a0a13;overflow:hidden;animation:fade .3s ease;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .32s cubic-bezier(.4,0,.2,1);outline:none}
+.splash.out{transform:translateY(-100%)}
+.sp-bot{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);text-align:center;color:var(--cream);pointer-events:none;padding:0 20px}
+.sp-hi{font-family:var(--disp);font-weight:300;font-size:clamp(24px,8vw,34px);line-height:1.1;margin:0 auto 18px;max-width:92%;overflow-wrap:anywhere;text-shadow:0 2px 16px #37090fcc,0 0 3px #37090f88;animation:sphi .7s .15s both ease-out}
+@keyframes sphi{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sp-hint{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;letter-spacing:.08em;opacity:.92;text-shadow:0 1px 8px #37090fcc}
+.sp-hint svg{width:22px;height:22px;stroke:var(--cream);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:spup 1.4s ease-in-out infinite;filter:drop-shadow(0 1px 4px #37090fcc)}
+@keyframes spup{0%,100%{transform:translateY(3px);opacity:.5}50%{transform:translateY(-3px);opacity:1}}
+.sp-bar{display:block;position:relative;width:120px;height:3px;border-radius:3px;background:#f4e8da55;margin:12px auto 0;overflow:hidden}
+.sp-bar::after{content:"";position:absolute;inset:0;background:var(--cream);transform-origin:left;animation:spbar 3s linear forwards}
+.sp-bar.stop::after{animation:none;transform:scaleX(0)}
+@keyframes spbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.sp-hint svg,.sp-hi{animation:none}}
 .splash img{width:100%;height:100%;object-fit:cover;object-position:50% 100%;display:block}
 .splash.fitw img{position:absolute;left:0;bottom:0;height:auto}
 .splash.fitw{background:linear-gradient(90deg,#30090b,#370b0c 50%,#551816)}
@@ -331,7 +343,28 @@ function draw(animate=true){
 function keepDraw(){const sc=$('#view').firstChild;R.keep=sc?sc.scrollTop:0;draw(false)}
 function splash(){
   const sh=$('#shell'),narrow=sh&&sh.clientWidth/sh.clientHeight<0.5625;
-  return `<button class="splash ${narrow?'fitw':''}" onclick="enter('home')" aria-label="Открыть меню"><img src="img/splash.webp" alt="Кофейня #безповода. Для вкусного кофе не нужен повод" width="1080" height="1920" fetchpriority="high"></button>`;
+  const nm=S.user&&S.user.name?String(S.user.name).trim():'';
+  clearTimeout(spT);spT=setTimeout(()=>{if(R.route=='splash')spGo()},3000);   // через 3 секунды меню откроется само
+  return `<div class="splash ${narrow?'fitw':''}" id="spl" role="button" tabindex="0" aria-label="Открыть меню" onpointerdown="spDown(event)" onpointermove="spMove(event)" onpointerup="spUp(event)" onpointercancel="spUp(event)" onkeydown="if(['Enter',' ','ArrowUp'].includes(event.key)){event.preventDefault();spGo()}" onwheel="if(event.deltaY>15)spGo()"><img src="img/splash.webp" alt="Кофейня #безповода. Для вкусного кофе не нужен повод" width="1080" height="1920" fetchpriority="high" draggable="false">
+  <div class="sp-bot">${nm?`<div class="sp-hi">Привет, ${esc(nm)}!</div>`:''}<div class="sp-hint"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><span>Смахните вверх</span></div><i class="sp-bar"></i></div></div>`;
+}
+let spT=0,spDrag=null;
+function spGo(){
+  const e=$('#spl');if(!e||e.dataset.go)return;e.dataset.go=1;clearTimeout(spT);
+  e.style.transform='';e.classList.add('out');
+  setTimeout(()=>{if(R.route=='splash')enter('home')},330);
+}
+function spDown(ev){spDrag={y:ev.clientY,t:Date.now(),d:0};clearTimeout(spT);try{ev.currentTarget.setPointerCapture(ev.pointerId)}catch(e){}const b=$('.sp-bar');if(b)b.classList.add('stop')}
+function spMove(ev){
+  if(!spDrag)return;spDrag.d=ev.clientY-spDrag.y;
+  const e=$('#spl');if(!e)return;e.style.transition='none';e.style.transform=`translateY(${Math.min(0,spDrag.d)}px)`;
+}
+function spUp(){
+  if(!spDrag)return;const d=spDrag;spDrag=null;const e=$('#spl');if(!e)return;e.style.transition='';
+  if(d.d<-70||(d.d<-25&&Date.now()-d.t<260)||Math.abs(d.d)<8)return spGo();   // свайп вверх или обычное касание
+  e.style.transform='';
+  const b=$('.sp-bar');if(b){b.classList.remove('stop');b.style.animation='none';void b.offsetWidth;b.style.animation=''}
+  spT=setTimeout(()=>{if(R.route=='splash')spGo()},3000);
 }
 function enter(r){try{sessionStorage.setItem('seen','1')}catch(e){};tab(r)}
 function installHint(){

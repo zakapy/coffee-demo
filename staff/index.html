@@ -329,7 +329,7 @@ function paint(){
   if(selTable)live=live.filter(o=>o.table==selTable);
   const done=S.orders.filter(o=>o.st>=3).slice(-6).reverse();
   root.innerHTML=`<div class="wrap">
-  <div class="top"><div class="logo">#безповода<small>смена · ${esc(me.name)}, ${esc(me.role)}</small></div><div style="display:flex;gap:10px;align-items:center"><button class="btn sm" onclick="openScan()">Сканировать QR</button><span class="chip">${all} в работе</span><button class="btn o sm" onclick="logout()">Выйти</button></div></div>
+  <div class="top"><div class="logo">#безповода<small>смена · ${esc(me.name)}, ${esc(me.role)}</small></div><div style="display:flex;gap:10px;align-items:center"><span class="chip">${all} в работе</span><button class="btn o sm" onclick="logout()">Выйти</button></div></div>
   <div class="cols"><div>
     <div class="map">${mapSvg()}<div class="legend"><span><i style="background:#f3d3cd"></i>новый</span><span><i style="background:#f8e5b8"></i>готовится</span><span><i style="background:#d5ebdb"></i>готов</span><span><i style="background:#f4e8da"></i>свободен</span></div></div>
     ${breaksCard()}
@@ -338,7 +338,8 @@ function paint(){
     ${live.length?live.map(ordCard).join(''):`<div class="card mu" style="text-align:center;padding:36px">${selTable?'За этим столом сейчас нет заказов.':'Новых заказов нет. Они появятся здесь сразу после оформления гостем.'}</div>`}
     ${done.length?`<button class="btn o full" onclick="showDone=!showDone;paint()">${showDone?'Скрыть':'Показать'} выданные (${done.length})</button>${showDone?done.map(o=>`<div class="card w" style="margin-top:10px"><div class="row" style="border:0;padding:0"><b>№${o.id} · ${tblName(o)}</b><span class="pill p3">${o.st==4?'отменён':'выдан'}</span></div><div class="mu">${o.lines.map(l=>esc(l.n)+' ×'+l.qty).join(', ')} · ${rub(o.paid!=null?o.paid:o.sum)}</div></div>`).join(''):''}`:''}
     ${stopCard()}
-  </div></div></div>`;
+  </div></div></div>
+  <div class="scanbar"><button class="scanbtn" onclick="openScan()" aria-label="Сканировать QR-код гостя"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3"/></svg>Сканировать QR</button></div>`;
   scrollTo(0,y);
 }
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2000)}
