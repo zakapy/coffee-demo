@@ -112,3 +112,23 @@ summary::-webkit-details-marker{display:none}
 .vl .pi{width:78px;padding:7px 10px}
 .card h3{font-size:17px}
 .gt{font-family:var(--disp);font-weight:200;font-size:20px;text-transform:uppercase;margin:20px 4px 10px}
+
+/* ---------- сканер QR / начисление бонусов ---------- */
+.scan{position:fixed;inset:0;z-index:50;background:#1c0509ee;display:flex;align-items:flex-end;justify-content:center;overflow:auto}
+.scan .sb{background:var(--cream);width:100%;max-width:520px;border-radius:28px 28px 0 0;padding:22px 20px calc(24px + env(safe-area-inset-bottom));min-height:50vh}
+@media(min-width:600px){.scan{align-items:center}.scan .sb{border-radius:28px;min-height:0}}
+.scan h3{font-family:var(--disp);font-weight:300;font-size:21px;text-transform:uppercase;margin-bottom:12px}
+.scan .cam{position:relative;border-radius:22px;overflow:hidden;background:#000;aspect-ratio:1;margin-bottom:12px}
+.scan video{width:100%;height:100%;object-fit:cover;display:block}
+.scan .fr{position:absolute;inset:14%;border:3px solid #fff;border-radius:22px;box-shadow:0 0 0 999px #0005;pointer-events:none}
+.scan .nm{font-family:var(--disp);font-weight:300;font-size:26px;line-height:1.1;margin:2px 0 4px}
+.scan .kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--ln);font-size:15px}
+.scan .kv:last-of-type{border:0}
+.scan .tag{display:inline-block;background:var(--tile);border-radius:20px;padding:5px 12px;font-size:13px;margin:0 6px 6px 0}
+.scan .tag.bd{background:#f8e5b8}
+.scan .warnb{background:#f8e5b8;border-radius:16px;padding:11px 14px;font-size:14px;margin:10px 0}
+.scan .errb{background:#f3d3cd;color:var(--er);border-radius:16px;padding:11px 14px;font-size:14px;margin:10px 0}
+.scan .amt{font-size:30px;text-align:center;letter-spacing:.02em}
+.scan .big{font-family:var(--disp);font-weight:300;font-size:40px;text-align:center;margin:8px 0 2px}
+.scan .words{text-align:center;color:var(--mu);font-size:15px;margin-bottom:10px}
+.scan .okmark{font-size:64px;text-align:center;color:var(--ok);line-height:1}

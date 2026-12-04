@@ -10,9 +10,11 @@
 <body>
 <div id="root"></div>
 <script src="../lib/qrcode.js"></script>
+<script src="../js/config.js"></script>
+<script src="../lib/jsQR.js"></script>
 <script src="../js/core.js"></script>
 <script>
-const SESSION='bz_staff_session',IDLE=60*60*1000;
+const SESSION='bz_staff_session',SRV='bz_staff_srv',IDLE=60*60*1000;
 let S=loadShop(),me=null,cat='',selTable=null,openOrd=null,showDone=false,loginErr='',busy=false,lastCount=-1;
 const $=s=>document.querySelector(s),root=$('#root');
 /* схема зала по эскизу владельца: 3 квадратных стола на 4 места, 4 круглых на 2 места; нумерация по часовой стрелке от левого квадратного */
@@ -24,7 +26,7 @@ const TABLES=[
 /* ---------- вход ---------- */
 function session(){try{const s=JSON.parse(sessionStorage.getItem(SESSION));if(s&&Date.now()-s.t<IDLE)return s}catch(e){}return null}
 function touch(){const s=session();if(s){s.t=Date.now();try{sessionStorage.setItem(SESSION,JSON.stringify(s))}catch(e){}}}
-function logout(){try{sessionStorage.removeItem(SESSION)}catch(e){};me=null;loginErr='';loginView()}
+function logout(){try{sessionStorage.removeItem(SESSION);sessionStorage.removeItem(SRV)}catch(e){};me=null;loginErr='';loginView()}
 async function ensureDemoStaff(){
   if(loadShop().demoStaff)return;
   const c=await makeCred('coffee2026');
@@ -56,10 +58,141 @@ async function doLogin(e){
     else if(u&&good&&!u.active)loginErr='Доступ отключён. Обратитесь к администратору.';
   }catch(x){loginErr='Браузер не поддерживает безопасный вход. Откройте страницу через https или localhost.'}
   busy=false;
-  if(ok){lockReset('staff');try{sessionStorage.setItem(SESSION,JSON.stringify({id:ok.id,t:Date.now()}))}catch(x){};me=ok;shopMut(x=>logAct(x,ok.name,'Вошёл в смену'));start()}
+  if(ok){srvLogin(lg,pw);lockReset('staff');try{sessionStorage.setItem(SESSION,JSON.stringify({id:ok.id,t:Date.now()}))}catch(x){};me=ok;shopMut(x=>logAct(x,ok.name,'Вошёл в смену'));start()}
   else{if(!loginErr){loginErr='Неверный логин или пароль';lockFail('staff')}loginView()}
   return false;
 }
+
+
+/* ---------- сканер QR гостя и начисление бонусов (через сервер) ---------- */
+const API=(window.BZ_API||'').replace(/\/+$/,'')+'/api/';
+const srvTok=()=>{try{return sessionStorage.getItem(SRV)}catch(e){return null}};
+async function sapi(path,body){
+  const h={'Content-Type':'application/json'},t=srvTok();if(t)h.Authorization='Bearer '+t;
+  let r,j=null;
+  try{r=await fetch(API+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});j=await r.json()}catch(e){}
+  if(!j)throw Object.assign(new Error('Нет связи с сервером'),{offline:true});
+  if(!r.ok)throw Object.assign(new Error(j.error||'Ошибка'),{code:j.code,status:r.status});
+  return j;
+}
+async function srvLogin(lg,pw){
+  try{const j=await sapi('staff/login',{login:lg,password:pw});sessionStorage.setItem(SRV,j.token)}catch(e){try{sessionStorage.removeItem(SRV)}catch(x){}}
+}
+/* сумма прописью: чтобы 500 и 50000 нельзя было перепутать на глаз */
+function ruWords(n){
+  const u=['','один','два','три','четыре','пять','шесть','семь','восемь','девять','десять','одиннадцать','двенадцать','тринадцать','четырнадцать','пятнадцать','шестнадцать','семнадцать','восемнадцать','девятнадцать'],
+    t=['','','двадцать','тридцать','сорок','пятьдесят','шестьдесят','семьдесят','восемьдесят','девяносто'],
+    h=['','сто','двести','триста','четыреста','пятьсот','шестьсот','семьсот','восемьсот','девятьсот'];
+  const tri=(x,f)=>{const r=[];r.push(h[Math.floor(x/100)]);const y=x%100;if(y<20){let w=u[y];if(f&&y==1)w='одна';if(f&&y==2)w='две';r.push(w)}else{r.push(t[Math.floor(y/10)]);let w=u[y%10];if(f&&y%10==1)w='одна';if(f&&y%10==2)w='две';r.push(w)}return r.filter(Boolean).join(' ')};
+  const pl=(x,a,b,c)=>{const m=x%100,d=x%10;return m>10&&m<20?c:d==1?a:d>1&&d<5?b:c};
+  const th=Math.floor(n/1000),rest=n%1000,out=[];
+  if(th)out.push(tri(th,true),pl(th,'тысяча','тысячи','тысяч'));
+  if(rest||!th)out.push(rest?tri(rest,false):'ноль');
+  out.push(pl(n,'рубль','рубля','рублей'));
+  return out.join(' ');
+}
+let sc=null,scStream=null,scRaf=0;
+function openScan(){
+  if(!srvTok()){return toast('Нет входа на сервер. Выйдите и войдите снова')}
+  sc={step:'cam',err:''};scDraw();startCam();
+}
+function closeScan(){stopCam();sc=null;const e=$('#scan');if(e)e.remove()}
+function scShell(inner){let e=$('#scan');if(!e){e=document.createElement('div');e.id='scan';e.className='scan';document.body.appendChild(e)}e.innerHTML=`<div class="sb">${inner}</div>`}
+function scDraw(){
+  if(!sc)return;
+  if(sc.step=='cam')scShell(`<h3>Сканирование карты</h3><div class="cam"><video id="vid" playsinline muted></video><div class="fr"></div></div>
+    <p class="mu" style="margin-bottom:12px">Наведите камеру на QR-код в приложении гостя. Код обновляется каждую минуту.</p>
+    ${sc.err?`<div class="errb">${esc(sc.err)}</div>`:''}<button class="btn o full" onclick="closeScan()">Отмена</button>`);
+  else if(sc.step=='card'){
+    const u=sc.d.user,since=new Date(u.since).toLocaleDateString('ru-RU');
+    const lastMin=u.last?Math.floor((Date.now()-u.last.t)/60000):null;
+    scShell(`<h3>Карта гостя</h3><div class="nm">${esc(u.name)}</div><div class="mu" style="margin-bottom:10px">${esc(u.phone)}</div>
+      ${u.birthdayToday?'<span class="tag bd">🎂 День рождения сегодня</span>':''}<span class="tag">Уровень «${esc(u.level)}» · ${u.rate}%</span><span class="tag">Карта с ${since}</span>
+      <div class="kv"><span>Бонусов на карте</span><b>${u.bonus}</b></div><div class="kv"><span>Потрачено всего</span><b>${rub(u.total)}</b></div><div class="kv"><span>Начислений</span><b>${u.visits}</b></div>
+      ${lastMin!==null&&lastMin<10?`<div class="warnb">Последнее начисление было ${lastMin<1?'только что':lastMin+' мин назад'} (${rub(u.last.amount)}). Не дубль ли это?</div>`:''}
+      <label class="mu" style="display:block;margin:14px 0 6px">Сумма заказа, ₽</label>
+      <input class="amt" id="amt" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${sc.amount||''}" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,6)">
+      ${sc.err?`<div class="errb">${esc(sc.err)}</div>`:''}
+      <button class="btn full" style="margin-top:12px" onclick="scNext()">Продолжить</button><button class="btn o full" style="margin-top:8px" onclick="closeScan()">Отмена</button>`);
+    setTimeout(()=>{const a=$('#amt');if(a)a.focus()},50);
+  }else if(sc.step=='confirm'){
+    const u=sc.d.user,a=sc.amount,earn=Math.floor(a*u.rate/100),big=a>=sc.d.bigAmount;
+    scShell(`<h3>Проверьте сумму</h3><p class="mu" style="text-align:center">Сумма заказа ${esc(u.name)}</p>
+      <div class="big">${rub(a)}</div><div class="words">${ruWords(a)}</div>
+      <div class="kv"><span>Будет начислено</span><b>+${earn} бонусов (${u.rate}%)</b></div>
+      ${big?`<div class="errb"><b>Крупная сумма!</b> Убедитесь, что не лишний ноль. Введите сумму ещё раз, чтобы подтвердить.</div><input class="amt" id="re" type="text" inputmode="numeric" autocomplete="off" placeholder="Введите ${a}" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,6);scRe()">`:''}
+      ${sc.err?`<div class="errb">${esc(sc.err)}</div>`:''}
+      <button class="btn ok full" id="okb" style="margin-top:12px" ${big?'disabled':''} onclick="scDo()">Да, сумма верная, начислить</button>
+      <button class="btn o full" style="margin-top:8px" onclick="sc.step='card';sc.err='';scDraw()">Нет, исправить</button>`);
+  }else if(sc.step=='done'){
+    const r=sc.res;
+    scShell(`<div class="okmark">✓</div><h3 style="text-align:center;margin-top:10px">Бонусы начислены</h3>
+      <div class="kv"><span>Гость</span><b>${esc(r.name)}</b></div><div class="kv"><span>Сумма заказа</span><b>${rub(r.amount)}</b></div>
+      <div class="kv"><span>Начислено</span><b>+${r.earn}</b></div><div class="kv"><span>Баланс гостя</span><b>${r.bonus}</b></div>
+      <button class="btn full" style="margin-top:14px" onclick="openScan()">Сканировать следующего</button><button class="btn o full" style="margin-top:8px" onclick="closeScan()">Закрыть</button>`);
+  }else if(sc.step=='load')scShell(`<h3>Проверяем карту…</h3><p class="mu">Секунду</p>`);
+}
+function scNext(){
+  const a=parseInt($('#amt').value,10);sc.amount=a||0;
+  if(!(a>=1)){sc.err='Введите сумму заказа';return scDraw()}
+  if(a>sc.d.maxAmount){sc.err='Сумма больше допустимой ('+sc.d.maxAmount+' ₽). Проверьте ввод';return scDraw()}
+  sc.err='';sc.step='confirm';scDraw();
+}
+function scRe(){const b=$('#okb'),r=$('#re');if(b&&r)b.disabled=parseInt(r.value,10)!==sc.amount}
+async function scDo(){
+  const b=$('#okb');if(b){if(b.dataset.busy)return;b.dataset.busy=1;b.disabled=true}
+  try{
+    const r=await sapi('staff/accrue',{ticket:sc.d.ticket,amount:sc.amount,confirmAmount:sc.amount});
+    sc.res=r;sc.step='done';shopMut(x=>logAct(x,me.name,`Начислено ${r.earn} бонусов гостю ${r.name} (заказ ${r.amount} ₽)`));scDraw();
+  }catch(e){
+    if(e.code=='done'){sc.res={name:sc.d.user.name,amount:sc.amount,earn:0,bonus:'—'};}
+    sc.err=e.message;
+    if(e.code=='ticket_expired'||e.code=='done'||e.status==401){sc.step='cam';startCam()}else sc.step='confirm';
+    scDraw();
+  }
+}
+async function scLookup(qr){
+  sc.step='load';scDraw();
+  try{sc.d=await sapi('staff/lookup',{qr});sc.step='card';sc.err='';sc.amount=0;scDraw();beep()}
+  catch(e){sc.step='cam';sc.err=e.status==401?'Сессия сервера закончилась. Выйдите и войдите снова':e.message;scDraw();startCam()}
+}
+async function startCam(){
+  stopCam();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){sc.err='Камера недоступна. Откройте панель по https или localhost';return scDraw()}
+  try{
+    scStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  }catch(e){
+    sc.err=e&&e.name=='NotAllowedError'?'Нет доступа к камере. Разрешите её в настройках браузера':'Не удалось включить камеру';return scDraw()
+  }
+  if(!sc||sc.step!='cam'){stopCam();return}
+  const v=$('#vid');if(!v){stopCam();return}
+  v.srcObject=scStream;try{await v.play()}catch(e){}
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  const det=('BarcodeDetector' in window)?new BarcodeDetector({formats:['qr_code']}):null;
+  let busy=false,bad=0;
+  const loop=async()=>{
+    if(!sc||sc.step!='cam'||!scStream)return;
+    if(v.readyState>=2&&!busy){
+      busy=true;let txt=null;
+      try{
+        if(det){const r=await det.detect(v);if(r[0])txt=r[0].rawValue}
+        else{
+          const k=Math.min(1,640/Math.max(v.videoWidth,1));cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);
+          cx.drawImage(v,0,0,cv.width,cv.height);
+          const q=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});if(q)txt=q.data;
+        }
+      }catch(e){}
+      busy=false;
+      if(txt){
+        if(/^BZ1\./.test(txt)){stopCam();return scLookup(txt)}
+        if(!bad++||bad%40==0){sc.err='Это не QR-код карты «Безповода»';const h=$('#scan .mu');if(h)h.insertAdjacentHTML('afterend','<div class="errb">'+sc.err+'</div>')}
+      }
+    }
+    scRaf=requestAnimationFrame(loop);
+  };
+  scRaf=requestAnimationFrame(loop);
+}
+function stopCam(){cancelAnimationFrame(scRaf);if(scStream){scStream.getTracks().forEach(t=>t.stop());scStream=null}}
 
 /* ---------- панель ---------- */
 function refresh(){
@@ -174,7 +307,7 @@ function paint(){
   if(selTable)live=live.filter(o=>o.table==selTable);
   const done=S.orders.filter(o=>o.st>=3).slice(-6).reverse();
   root.innerHTML=`<div class="wrap">
-  <div class="top"><div class="logo">#безповода<small>смена · ${esc(me.name)}, ${esc(me.role)}</small></div><div style="display:flex;gap:10px;align-items:center"><span class="chip">${all} в работе</span><button class="btn o sm" onclick="logout()">Выйти</button></div></div>
+  <div class="top"><div class="logo">#безповода<small>смена · ${esc(me.name)}, ${esc(me.role)}</small></div><div style="display:flex;gap:10px;align-items:center"><button class="btn sm" onclick="openScan()">Сканировать QR</button><span class="chip">${all} в работе</span><button class="btn o sm" onclick="logout()">Выйти</button></div></div>
   <div class="cols"><div>
     <div class="map">${mapSvg()}<div class="legend"><span><i style="background:#f3d3cd"></i>новый</span><span><i style="background:#f8e5b8"></i>готовится</span><span><i style="background:#d5ebdb"></i>готов</span><span><i style="background:#f4e8da"></i>свободен</span></div></div>
     ${breaksCard()}
