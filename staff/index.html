@@ -93,7 +93,6 @@ function ruWords(n){
 }
 let sc=null,scStream=null,scRaf=0;
 function openScan(){
-  if(!srvTok()){return toast('Нет входа на сервер. Выйдите и войдите снова')}
   sc={step:'cam',err:''};scDraw();startCam();
 }
 function closeScan(){stopCam();sc=null;const e=$('#scan');if(e)e.remove()}
@@ -106,7 +105,7 @@ function scDraw(){
   else if(sc.step=='card'){
     const u=sc.d.user,since=new Date(u.since).toLocaleDateString('ru-RU');
     const lastMin=u.last?Math.floor((Date.now()-u.last.t)/60000):null;
-    scShell(`<h3>Карта гостя</h3><div class="nm">${esc(u.name)}</div><div class="mu" style="margin-bottom:10px">${esc(u.phone)}</div>
+    scShell(`<h3>Карта гостя</h3>${sc.d.demo?'<div class="warnb" style="margin:0 0 10px">Тестовый режим: сервера нет. Бонусы придут гостю, если его приложение открыто в этом же браузере.</div>':''}<div class="nm">${esc(u.name)}</div><div class="mu" style="margin-bottom:10px">${esc(u.phone)}</div>
       ${u.birthdayToday?'<span class="tag bd">🎂 День рождения сегодня</span>':''}<span class="tag">Уровень «${esc(u.level)}» · ${u.rate}%</span><span class="tag">Карта с ${since}</span>
       <div class="kv"><span>Бонусов на карте</span><b>${u.bonus}</b></div><div class="kv"><span>Потрачено всего</span><b>${rub(u.total)}</b></div><div class="kv"><span>Начислений</span><b>${u.visits}</b></div>
       ${lastMin!==null&&lastMin<10?`<div class="warnb">Последнее начисление было ${lastMin<1?'только что':lastMin+' мин назад'} (${rub(u.last.amount)}). Не дубль ли это?</div>`:''}
@@ -142,7 +141,7 @@ function scRe(){const b=$('#okb'),r=$('#re');if(b&&r)b.disabled=parseInt(r.value
 async function scDo(){
   const b=$('#okb');if(b){if(b.dataset.busy)return;b.dataset.busy=1;b.disabled=true}
   try{
-    const r=await sapi('staff/accrue',{ticket:sc.d.ticket,amount:sc.amount,confirmAmount:sc.amount});
+    const r=sc.d.demo?demoAccrue(sc.amount):await sapi('staff/accrue',{ticket:sc.d.ticket,amount:sc.amount,confirmAmount:sc.amount});
     sc.res=r;sc.step='done';shopMut(x=>logAct(x,me.name,`Начислено ${r.earn} бонусов гостю ${r.name} (заказ ${r.amount} ₽)`));scDraw();
   }catch(e){
     if(e.code=='done'){sc.res={name:sc.d.user.name,amount:sc.amount,earn:0,bonus:'—'};}
@@ -151,9 +150,32 @@ async function scDo(){
     scDraw();
   }
 }
+/* ---------- тестовый режим без сервера (QR вида BZD1.…): всё в localStorage этого сайта ---------- */
+const lsj=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const demoErr=(m,c)=>Object.assign(new Error(m),{code:c});
+function demoLookup(txt){
+  let p;try{const b=txt.slice(5).replace(/-/g,'+').replace(/_/g,'/');p=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b+'==='.slice((b.length+3)%4)),c=>c.charCodeAt(0))))}catch(e){throw demoErr('Не удалось прочитать QR-код')}
+  if(!p||!p.c)throw demoErr('Не удалось прочитать QR-код');
+  if(p.e<Date.now())throw demoErr('QR-код устарел. Пусть гость обновит экран карты','qr_expired');
+  const used=lsj('bz_demo_qrused',[]);
+  if(used.includes(p.k))throw demoErr('Этот QR уже считан. Пусть гость обновит экран карты','qr_used');
+  used.push(p.k);localStorage.setItem('bz_demo_qrused',JSON.stringify(used.slice(-50)));
+  const B=loadShop().bonus,rates=B.rates,th=B.thresholds;let k=0;th.forEach((t,i)=>{if(p.t>=t)k=i});
+  const acc=lsj('bz_demo_acc',[]).filter(a=>a.c==p.c),last=acc[acc.length-1],d=new Date();
+  return {demo:true,ticket:'D:'+p.c+':'+Date.now()+':'+Math.random().toString(36).slice(2,8),bigAmount:3000,maxAmount:20000,
+    user:{name:p.n,phone:String(p.p).replace(/(\+7 \(\d{3}\)) \d{3}-(\d{2})-(\d{2})/,'$1 ***-$2-$3'),level:B.names[k],rate:rates[k],bonus:p.b,total:p.t,visits:acc.length,since:p.s,
+      birthdayToday:String(p.d).slice(5)==String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),last:last?{amount:last.amount,earn:last.earn,t:last.t}:null}};
+}
+function demoAccrue(amount){
+  const dd=sc.d,u=dd.user,cid=dd.ticket.split(':')[1],list=lsj('bz_demo_acc',[]);
+  if(list.some(a=>a.id==dd.ticket))throw demoErr('Это начисление уже выполнено','done');
+  const earn=Math.floor(amount*u.rate/100);
+  list.push({id:dd.ticket,c:cid,amount,earn,t:Date.now()});localStorage.setItem('bz_demo_acc',JSON.stringify(list.slice(-100)));
+  return {ok:true,earn,amount,bonus:u.bonus+earn,name:u.name};
+}
 async function scLookup(qr){
   sc.step='load';scDraw();
-  try{sc.d=await sapi('staff/lookup',{qr});sc.step='card';sc.err='';sc.amount=0;scDraw();beep()}
+  try{sc.d=qr.startsWith('BZD1.')?demoLookup(qr):await sapi('staff/lookup',{qr});sc.step='card';sc.err='';sc.amount=0;scDraw();beep()}
   catch(e){sc.step='cam';sc.err=e.status==401?'Сессия сервера закончилась. Выйдите и войдите снова':e.message;scDraw();startCam()}
 }
 async function startCam(){
@@ -184,7 +206,7 @@ async function startCam(){
       }catch(e){}
       busy=false;
       if(txt){
-        if(/^BZ1\./.test(txt)){stopCam();return scLookup(txt)}
+        if(/^BZD?1\./.test(txt)){stopCam();return scLookup(txt)}
         if(!bad++||bad%40==0){sc.err='Это не QR-код карты «Безповода»';const h=$('#scan .mu');if(h)h.insertAdjacentHTML('afterend','<div class="errb">'+sc.err+'</div>')}
       }
     }

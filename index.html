@@ -472,9 +472,9 @@ function bonus(){
   const k=level(u),th=S.bonus.thresholds,next=th[k+1],pr=next?Math.min(100,(u.total-th[k])/(next-th[k])*100):100;
   const mine=S.orders.filter(o=>S.mine.includes(o.id)).slice(-5).reverse();
   return `<div class="scr">${head(`<button class="ib" onclick="back()" aria-label="Назад">${svgi('back')}</button>`)}
-  <div class="card"><div class="lv">уровень «${S.bonus.names[k]}» · ${S.bonus.rates[k]}%</div><div class="bal">${u.bonus}</div><div style="font-size:13px;opacity:.8;position:relative">бонусов, 1 бонус = 1 ₽</div><div class="nm">${esc(u.name)}<div style="font-size:13px;font-weight:500;opacity:.75;margin-top:2px">${esc(maskPhone(u.phone))}</div></div><div class="qr" ${u.srv?'data-qr onclick="bigQr()" style="cursor:pointer"':''}>${u.srv?qrHtml():qrSvg(u.phone)}</div></div>
+  <div class="card"><div class="lv">уровень «${S.bonus.names[k]}» · ${S.bonus.rates[k]}%</div><div class="bal">${u.bonus}</div><div style="font-size:13px;opacity:.8;position:relative">бонусов, 1 бонус = 1 ₽</div><div class="nm">${esc(u.name)}<div style="font-size:13px;font-weight:500;opacity:.75;margin-top:2px">${esc(maskPhone(u.phone))}</div></div><div class="qr" data-qr onclick="bigQr()" style="cursor:pointer">${qrHtml()}</div></div>
   <div class="box p"><div class="tot" style="padding:0"><span>${next?'До уровня «'+S.bonus.names[k+1]+'»':'Максимальный уровень'}</span><b>${next?rub(next-u.total):'★'}</b></div><div class="prog"><i style="width:${pr}%"></i></div><div class="mu">Потрачено всего: ${rub(u.total)}</div></div>
-  <div class="mu" style="margin:0 4px 6px">${u.srv?'Покажите QR-код баристе: он начислит бонусы за заказ. Нажмите на код, чтобы увеличить.':'Демо-режим: сервер недоступен, QR оформительский.'}</div>
+  <div class="mu" style="margin:0 4px 6px">Покажите QR-код баристе: он начислит бонусы за заказ. Нажмите на код, чтобы увеличить.${u.srv?'':' Тестовый режим: данные карты хранятся в этом браузере.'}</div>
   <div class="lab">История бонусов</div><div class="box">${u.hist.length?u.hist.slice(0,8).map(h=>`<div class="hrow"><span>${esc(h.text)}<small>${new Date(h.t).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}</small></span><span class="${h.d>0?'pos':'neg'}">${h.d>0?'+':''}${h.d}</span></div>`).join(''):'<div class="hrow"><span class="mu">Операций пока нет</span></div>'}</div>
   ${mine.length?`<div class="lab">Мои заказы</div><div class="box">${mine.map(o=>`<button class="hrow" style="width:100%;background:none;border:0;border-bottom:1px solid #3b141d14;text-align:left" onclick="go('order',{id:${o.id}})"><span>Заказ №${o.id}<small>${o.lines.map(l=>esc(l.n)).join(', ')}</small></span><b>${rub(o.paid)}</b></button>`).join('')}</div>`:''}
   ${u.srv?`<button class="pill o" style="margin-top:8px" onclick="dropAcc()">Выйти из аккаунта</button>`:''}<div class="mu" style="margin:14px 4px 0;font-size:12px">Карта привязана к номеру телефона и не удаляется. После выхода её можно вернуть по коду из SMS. Данные удаляются по запросу в кофейне.</div><div class="credit">разработка ${esc(DEV)}</div></div>`;
@@ -550,7 +550,7 @@ async function confirmCode(){
   if(regBusy)return;
   if(r.demo){
     if(r.code!==r.gen){r.err='Неверный код, попробуйте ещё раз';return keepDraw()}
-    S.user={name:r.name,birth:r.birth,phone:r.phone,bonus:S.bonus.welcome,total:0,hist:[{t:Date.now(),text:'Приветственный бонус',d:S.bonus.welcome}],since:Date.now()};
+    S.user={cid:Math.random().toString(36).slice(2,12),name:r.name,birth:r.birth,phone:r.phone,bonus:S.bonus.welcome,total:0,hist:[{t:Date.now(),text:'Приветственный бонус',d:S.bonus.welcome}],since:Date.now()};
   }else{
     regBusy=true;
     try{
@@ -564,8 +564,20 @@ async function confirmCode(){
 }
 /* ---------- QR-карта и синхронизация баланса ---------- */
 let qrCur='',qrAt=0,qrBusy=false,meAt=0;
+/* тестовый режим без сервера: QR несёт данные карты внутри, панель баристы на этом же сайте его читает */
+const b64u=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function demoQrMake(){const u=S.user;if(!u.cid){u.cid=Math.random().toString(36).slice(2,12);saveAll()}return 'BZD1.'+b64u({c:u.cid,n:u.name,p:u.phone,b:u.bonus,t:u.total,s:u.since,d:u.birth,e:Date.now()+90000,k:Math.random().toString(36).slice(2,10)})}
+function demoSync(){
+  const u=S.user;if(!u||u.srv||!u.cid)return;meAt=Date.now();
+  let list=[];try{list=JSON.parse(localStorage.getItem('bz_demo_acc'))||[]}catch(e){}
+  const ap=u.applied=u.applied||[];let add=0;
+  list.forEach(a=>{if(a.c!=u.cid||ap.includes(a.id))return;ap.push(a.id);u.bonus+=a.earn;u.total+=a.amount;u.hist.unshift({t:a.t,text:'Заказ на '+a.amount+' ₽',d:a.earn});add+=a.earn});
+  if(add){saveAll();toast('Начислено +'+add+' бонусов');loadQr();if(!$('#layer').firstChild&&['bonus','home'].includes(R.route))keepDraw()}
+}
 async function loadQr(){
-  if(qrBusy||!S.user||!S.user.srv)return;qrBusy=true;
+  if(qrBusy||!S.user)return;
+  if(!S.user.srv){qrCur=demoQrMake();qrAt=Date.now();paintQr();return}
+  qrBusy=true;
   try{const j=await api('qr');qrCur=j.qr;qrAt=Date.now();paintQr()}catch(e){if(e.api&&e.status==401)sessionLost()}
   qrBusy=false;
 }
@@ -586,9 +598,10 @@ async function syncMe(){
   }catch(e){if(e.api&&e.status==401)sessionLost()}
 }
 function qrTick(){
-  const u=S.user;if(!u||!u.srv)return;
+  const u=S.user;if(!u)return;
   const watching=R.route=='bonus'||document.querySelector('.qrbig');
   if(watching&&(!qrCur||Date.now()-qrAt>45000))loadQr();
+  if(!u.srv)return demoSync();
   if(Date.now()-meAt>(watching?6000:30000))syncMe();
 }
 setInterval(qrTick,2000);
