@@ -26,6 +26,12 @@ async function sendSms(number, text) {
   const path = process.env.SMSAERO_TEST === '1' ? '/sms/testsend' : '/sms/send';
   return call(path, { number, text, sign: process.env.SMSAERO_SIGN || 'SMS Aero' });
 }
+// «Мобильная авторизация» (единственные методы, доступные тестовому ключу).
+// Код генерирует и доставляет SMS Aero; мы храним id и проверяем код через verify.
+const SIGN = () => process.env.SMSAERO_SIGN || 'SMS Aero';
+const mobileSend = (number, callbackUrl) => call('/mobile-id/send', { number, sign: SIGN(), callbackUrl });
+const mobileVerify = (id, code) => call('/mobile-id/verify', { id, code, sign: SIGN() });
+const mobileStatus = id => call('/mobile-id/status', { id, sign: SIGN() });
 const checkAuth = () => call('/auth');
 const balance = () => call('/balance');
-module.exports = { sendSms, checkAuth, balance };
+module.exports = { sendSms, mobileSend, mobileVerify, mobileStatus, checkAuth, balance };

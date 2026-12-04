@@ -1,5 +1,7 @@
 # Регистрация по телефону (SMS Aero)
 
+Режим `SMSAERO_MODE=mobile-id` использует методы «Мобильной авторизации» SMS Aero (`mobile-id/send|verify|status`) — это единственное, что доступно тестовому ключу. Нужен `PUBLIC_URL` (callback `/api/sms/callback`).
+
 Запуск (Node ≥ 22.13, зависимостей нет, БД — SQLite `server/data/bezpovoda.db`):
 
     export SMSAERO_EMAIL=<логин-email в SMS Aero> SMSAERO_API_KEY=<ключ> APP_SECRET=<случайная строка>

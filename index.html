@@ -492,7 +492,7 @@ function regScr(){
   <button class="pill w" onclick="sendCode()">Получить код</button>`;
   else if(r.step==2)h+=`<div class="h2">Код из SMS</div><p class="mu">Мы отправили код на ${esc(r.phone)}</p>
   ${r.gen?`<div class="demo"><b>Демо-режим.</b> SMS не отправляются. Ваш код: <b style="font-size:17px;letter-spacing:.1em">${r.gen}</b></div>`:''}
-  <div class="code"><input type="text" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••" value="${esc(r.code)}" oninput="this.value=this.value.replace(/\\D/g,'');reg.code=this.value"></div>
+  <div class="code"><input type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="••••" value="${esc(r.code)}" oninput="this.value=this.value.replace(/\\D/g,'');reg.code=this.value"></div>
   ${r.err?`<div class="err">${r.err}</div>`:''}
   <button class="pill w" onclick="confirmCode()">Подтвердить</button>
   <button class="pill o" style="margin-top:10px" onclick="reg.step=1;reg.err='';keepDraw()">Изменить данные</button>`;

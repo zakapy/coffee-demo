@@ -40,4 +40,5 @@ CREATE TABLE IF NOT EXISTS bonus_history(
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   delta INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL
 );`);
+try { db.exec('ALTER TABLE sms_codes ADD COLUMN provider_id TEXT'); } catch (e) {} // id запроса mobile-id
 module.exports = db;

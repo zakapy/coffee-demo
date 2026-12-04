@@ -14,6 +14,8 @@ const SECRET = process.env.APP_SECRET || 'dev-secret-change-me';
 const CODE_TTL = 5 * 60e3, RESEND_GAP = 60e3, MAX_ATTEMPTS = 5;
 const PHONE_HOURLY = 5, IP_HOURLY = 20;
 const DRY_RUN = process.env.SMS_DRY_RUN === '1'; // код возвращается в ответе, SMS не уходит (только для разработки)
+const MOBILE_ID = process.env.SMSAERO_MODE === 'mobile-id'; // код создаёт SMS Aero (метод mobile-id)
+const CALLBACK_URL = process.env.SMSAERO_CALLBACK_URL || (process.env.PUBLIC_URL || 'http://localhost:' + PORT) + '/api/sms/callback';
 const ROOT = path.join(__dirname, '..');
 
 const now = () => Date.now();
@@ -51,11 +53,24 @@ async function sendCode(req, body, ip) {
       db.prepare('SELECT COUNT(*) c FROM sms_codes WHERE ip=? AND created_at>?').get(ip, hour).c >= IP_HOURLY)
     throw new HttpError(429, 'Слишком много запросов, попробуйте позже');
 
-  const code = String(crypto.randomInt(0, 10000)).padStart(4, '0');
+  const code = MOBILE_ID ? '' : String(crypto.randomInt(0, 10000)).padStart(4, '0');
   db.prepare('UPDATE sms_codes SET used=1 WHERE phone=? AND used=0').run(phone);
   const id = db.prepare('INSERT INTO sms_codes(phone,code_hash,payload,ip,created_at,expires_at) VALUES(?,?,?,?,?,?)')
     .run(phone, hmac(phone + ':' + code), JSON.stringify({ name, birth: body.birth }), ip, t, t + CODE_TTL).lastInsertRowid;
 
+  if (MOBILE_ID && !DRY_RUN) {
+    try {
+      const d = await sms.mobileSend(phone, CALLBACK_URL);
+      const pid = d && (d.id || d.requestId || d.request_id);
+      if (!pid) throw new Error('нет id в ответе: ' + JSON.stringify(d));
+      db.prepare('UPDATE sms_codes SET provider_id=? WHERE id=?').run(String(pid), id);
+    } catch (e) {
+      console.error('[mobile-id]', e.message);
+      db.prepare('DELETE FROM sms_codes WHERE id=?').run(id);
+      throw new HttpError(502, 'Не удалось отправить код, попробуйте позже');
+    }
+    return { ok: true, expiresIn: CODE_TTL / 1000, resendIn: RESEND_GAP / 1000 };
+  }
   if (DRY_RUN) return { ok: true, expiresIn: CODE_TTL / 1000, resendIn: RESEND_GAP / 1000, devCode: code };
   try {
     await sms.sendSms(phone, `Безповода: код подтверждения ${code}. Никому его не сообщайте.`);
@@ -67,13 +82,18 @@ async function sendCode(req, body, ip) {
   return { ok: true, expiresIn: CODE_TTL / 1000, resendIn: RESEND_GAP / 1000 };
 }
 
-function verify(body) {
+async function verify(body) {
   const phone = normPhone(body.phone), code = String(body.code || '').trim();
-  if (!phone || !/^\d{4}$/.test(code)) throw new HttpError(400, 'Введите код из SMS');
+  if (!phone || !/^\d{4,8}$/.test(code)) throw new HttpError(400, 'Введите код из SMS');
   const row = db.prepare('SELECT * FROM sms_codes WHERE phone=? AND used=0 ORDER BY id DESC LIMIT 1').get(phone);
   if (!row || row.expires_at < now()) throw new HttpError(400, 'Код истёк, запросите новый');
   if (row.attempts >= MAX_ATTEMPTS) throw new HttpError(429, 'Слишком много попыток, запросите новый код');
-  if (!eq(row.code_hash, hmac(phone + ':' + code))) {
+  let ok;
+  if (row.provider_id) {
+    try { await sms.mobileVerify(row.provider_id, code); ok = true; }
+    catch (e) { ok = false; if (e.status >= 500 || !e.status) { console.error('[mobile-id verify]', e.message); throw new HttpError(502, 'Не удалось проверить код, попробуйте позже'); } }
+  } else ok = eq(row.code_hash, hmac(phone + ':' + code));
+  if (!ok) {
     db.prepare('UPDATE sms_codes SET attempts=attempts+1 WHERE id=?').run(row.id);
     throw new HttpError(400, 'Неверный код, попробуйте ещё раз');
   }
@@ -106,6 +126,8 @@ function me(req) {
 const routes = {
   'POST /api/auth/send-code': (req, body, ip) => sendCode(req, body, ip),
   'POST /api/auth/verify': (req, body) => verify(body),
+  'POST /api/sms/callback': (req, body) => { console.log('[sms callback]', JSON.stringify(body)); return { ok: true }; },
+  'GET /api/sms/callback': req => { console.log('[sms callback]', req.url); return { ok: true }; },
   'GET /api/me': req => me(req),
 };
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff': 'font/woff', '.ttf': 'font/ttf' };
