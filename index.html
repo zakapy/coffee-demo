@@ -187,6 +187,11 @@ input:focus,textarea:focus{border-color:var(--wine)}
 .splash.fitw img{position:absolute;left:0;bottom:0;height:auto}
 .splash.fitw{background:linear-gradient(90deg,#30090b,#370b0c 50%,#551816)}
 .splash.fitw img{-webkit-mask-image:linear-gradient(transparent,#000 90px);mask-image:linear-gradient(transparent,#000 90px)}
+.card .nm{max-width:calc(100% - 118px);overflow-wrap:anywhere;line-height:1.2}
+.ban{padding-bottom:84px}
+.dark .pill.o{color:var(--cream)}
+input[type=date]{min-height:56px;display:block;text-align:left}
+.lab.er{color:var(--er)}
 .kn{font-size:13.5px;color:var(--mu);background:var(--tile);border-radius:14px;padding:9px 14px;margin:0 0 12px;line-height:1.35}
 .kn.bad{background:#f3d3cd;color:var(--er)}
 .pill[disabled]{opacity:.45}
@@ -283,13 +288,13 @@ const ic={
 };
 const svgi=(n,st)=>`<svg viewBox="0 0 24 24"${st?` style="${st}"`:''}>${ic[n]}</svg>`;
 const R={route:'splash',p:{},stack:[]};
-let cat='Кофе',grp='Напитки',cust=null,query='',tbl=(new URLSearchParams(location.search).get('table')||'').replace(/\D/g,''),useBonus=false,gnote='',payM='cash',reg={step:1,name:'',birth:'',phone:'',agree:false,code:'',gen:'',err:''},hintOff=false;
+let cat='Кофе',grp='Напитки',cust=null,query='',tbl=(new URLSearchParams(location.search).get('table')||'').replace(/\D/g,''),useBonus=false,gnote='',payM='cash',reg={step:1,name:'',birth:'',phone:'',agree:false,code:'',gen:'',err:''},hintOff=false,tblErr=false;
 if(!(+tbl>=1&&+tbl<=7))tbl='';
 try{hintOff=sessionStorage.getItem('hint')=='1';if(sessionStorage.getItem('seen')=='1')R.route='home'}catch(e){}
-function go(route,p){R.stack.push({route:R.route,p:R.p});R.route=route;R.p=p||{};draw();const f=$('#view').firstChild;if(f)f.scrollTop=0}
+function go(route,p){const sc0=$('#view').firstChild;R.stack.push({route:R.route,p:R.p,sc:sc0?sc0.scrollTop:0});R.route=route;R.p=p||{};draw();const f=$('#view').firstChild;if(f)f.scrollTop=0}
 function tab(route){R.stack=[];R.route=route;R.p={};draw()}
-function back(){const b=R.stack.pop();if(b){R.route=b.route;R.p=b.p}else{R.route='home'}draw()}
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#shell').appendChild(d);setTimeout(()=>d.remove(),2000)}
+function back(){const b=R.stack.pop();if(b){R.route=b.route;R.p=b.p;R.keep=b.sc||0}else{R.route='home'}draw(false)}
+function toast(t){document.querySelectorAll('#shell>.toast').forEach(e=>e.remove());const d=document.createElement('div');d.className='toast';d.textContent=t;$('#shell').appendChild(d);setTimeout(()=>d.remove(),2000)}
 function closeSheet(){$('#layer').innerHTML=''}
 const syncCart=()=>{S.cart=S.cart.filter(l=>{const i=itemOf(S,l.iid);return i&&i.on})};
 const unit=l=>unitPrice(S,l);
@@ -313,7 +318,14 @@ function quickAdd(id,e){
 }
 function level(u){let k=0;S.bonus.thresholds.forEach((t,i)=>{if(u.total>=t)k=i});return k}
 const maskPhone=p=>p.replace(/(\+7 \(\d{3}\)) \d{3}-(\d{2})-(\d{2})/,'$1 ***-$2-$3');
-function fmtPhone(v){let d=v.replace(/\D/g,'');if(d[0]=='8'||d[0]=='7')d=d.slice(1);d=d.slice(0,10);let r='+7';if(d.length)r+=' ('+d.slice(0,3);if(d.length>=3)r+=')';if(d.length>3)r+=' '+d.slice(3,6);if(d.length>6)r+='-'+d.slice(6,8);if(d.length>8)r+='-'+d.slice(8,10);return r}
+const phDigits=v=>{let d=String(v).replace(/\D/g,'');if(d[0]=='8'||d[0]=='7')d=d.slice(1);return d.slice(0,10)};
+function phoneIn(el,ev){
+  const prev=phDigits(reg.phone||'');let d=phDigits(el.value);
+  if(ev&&ev.inputType&&ev.inputType.startsWith('delete')&&d===prev&&prev.length)d=prev.slice(0,-1);   // стёрли знак форматирования: убираем последнюю цифру
+  el.value=reg.phone=fmtDigits(d);
+}
+function fmtPhone(v){return fmtDigits(phDigits(v))}
+function fmtDigits(d){let r='+7';if(d.length)r+=' ('+d.slice(0,3);if(d.length>=3)r+=')';if(d.length>3)r+=' '+d.slice(3,6);if(d.length>6)r+='-'+d.slice(6,8);if(d.length>8)r+='-'+d.slice(8,10);return r}
 function qrSvg(seedStr){
   let h=2166136261;for(const c of seedStr)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
   h=h||1;const n=21;let s='';
@@ -343,7 +355,7 @@ function draw(animate=true){
 function keepDraw(){const sc=$('#view').firstChild;R.keep=sc?sc.scrollTop:0;draw(false)}
 function splash(){
   const sh=$('#shell'),narrow=sh&&sh.clientWidth/sh.clientHeight<0.5625;
-  const nm=S.user&&S.user.name?String(S.user.name).trim():'';
+  const nm=S.user&&S.user.name?String(S.user.name).trim().split(/\s+/)[0]:'';
   clearTimeout(spT);spT=setTimeout(()=>{if(R.route=='splash')spGo()},3000);   // через 3 секунды меню откроется само
   return `<div class="splash ${narrow?'fitw':''}" id="spl" role="button" tabindex="0" aria-label="Открыть меню" onpointerdown="spDown(event)" onpointermove="spMove(event)" onpointerup="spUp(event)" onpointercancel="spUp(event)" onkeydown="if(['Enter',' ','ArrowUp'].includes(event.key)){event.preventDefault();spGo()}" onwheel="if(event.deltaY>15)spGo()"><img src="img/splash.webp" alt="Кофейня #безповода. Для вкусного кофе не нужен повод" width="1080" height="1920" fetchpriority="high" draggable="false">
   <div class="sp-bot">${nm?`<div class="sp-hi">Привет, ${esc(nm)}!</div>`:''}<div class="sp-hint"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><span>Смахните вверх</span></div><i class="sp-bar"></i></div></div>`;
@@ -456,7 +468,7 @@ function cart(){
   if(!c.maxPay)useBonus=false;
   return `<div class="scr">${head('<span></span>')}<div class="h2">Корзина</div>
   <div class="box">${S.cart.map((l,i)=>{const it=itemOf(S,l.iid),op=lineOpts(S,l);return `<div class="ln"><div class="th">${pic(it)}</div><div style="flex:1;min-width:0"><b>${esc(it.n)}</b><div class="o">${op.map(x=>esc(x.t)+(x.p?' (+'+x.p+')':'')).join(' · ')}${l.note?'<br>«'+esc(l.note)+'»':''}</div><div class="sm"><button onclick="cq(${i},-1)">−</button>${l.qty}<button onclick="cq(${i},1)">+</button></div></div><b>${rub(unit(l)*l.qty)}</b></div>`}).join('')}</div>
-  <div class="lab">Где вы сидите</div>
+  <div class="lab ${tblErr&&!tbl?'er':''}" id="tblb">Где вы сидите${tblErr&&!tbl?' — выберите стол':''}</div>
   <div class="opts">${[1,2,3,4,5,6,7].map(n=>`<button class="opt ${tbl==n?'on':''}" onclick="tbl='${n}';keepDraw()">${n}</button>`).join('')}<button class="opt ${tbl=='take'?'on':''}" onclick="tbl='take';keepDraw()">С собой</button></div>
   <div class="lab">Оплата</div>
   <div class="opts"><button class="opt ${payM=='cash'?'on':''}" onclick="payM='cash';keepDraw()">На кассе<em>наличные / карта</em></button><button class="opt ${payM=='online'?'on':''}" onclick="payM='online';keepDraw()">Онлайн<em>демо</em></button></div>
@@ -467,30 +479,30 @@ function cart(){
   <div class="box p"><div class="tot"><span>Сумма</span><span>${rub(c.sum)}</span></div>${c.spend?`<div class="tot"><span>Бонусами</span><span>−${rub(c.spend)}</span></div>`:''}${u?`<div class="tot"><span>Начислим бонусов</span><span class="pos">+${c.earn}</span></div>`:''}<div class="tot b"><span>К оплате</span><span>${rub(c.pay)}</span></div></div>
   <button class="pill w" onclick="placeOrder()">${payM=='online'?'Оплатить '+rub(c.pay):'Оформить заказ'}</button></div>`;
 }
-function cq(i,d){S.cart[i].qty+=d;if(S.cart[i].qty<=0)S.cart.splice(i,1);save();keepDraw()}
+function cq(i,d){S.cart[i].qty=Math.min(9,S.cart[i].qty+d);if(S.cart[i].qty<=0)S.cart.splice(i,1);save();keepDraw()}
 function placeOrder(){
   reloadShop();syncCart();if(!S.cart.length)return;
   if(S.cart.some(l=>{const i=itemOf(S,l.iid);return i&&catClosed(S,i.c)}))return toast('Кухня закрыта: уберите блюда из корзины');
-  if(!tbl){toast('Выберите стол или «С собой»');return}
+  if(!tbl){tblErr=true;toast('Выберите стол или «С собой»');keepDraw();const t=$('#tblb');if(t)t.scrollIntoView({block:'center',behavior:'smooth'});return}
   const c=calc(),u=S.user;
   const lines=S.cart.map(l=>{const it=itemOf(S,l.iid);return {n:it.n,a:it.a,img:it.img,qty:l.qty,unit:unit(l),opts:lineOpts(S,l),note:l.note}});
   const o={id:S.nextId++,table:tbl,lines,sum:c.sum,spent:c.spend,paid:c.pay,earn:c.earn,credited:false,pay:payM,st:0,t:Date.now(),name:u?u.name:'',phone:u?u.phone:'',note:gnote.trim()};
   if(u&&c.spend){u.bonus-=c.spend;u.hist.unshift({t:Date.now(),text:'Оплата бонусами, заказ №'+o.id,d:-c.spend})}
-  S.orders.push(o);S.mine.push(o.id);S.cart=[];gnote='';useBonus=false;saveAll();
+  S.orders.push(o);S.mine.push(o.id);S.cart=[];gnote='';useBonus=false;tblErr=false;saveAll();
   R.stack=[];R.route='order';R.p={id:o.id};draw();
 }
 function order(){
   const o=S.orders.find(x=>x.id==R.p.id);if(!o){tab('home');return}
   const names=['Принят','Готовится','Готов, заберите!','Выдан','Отменён'];
-  return `<div class="scr dark noNav"><div class="bar"><button class="ib" onclick="tab('home')" aria-label="На главную">${svgi('back')}</button><div class="logo">${BRAND}</div><span style="width:40px"></span></div>
+  return `<div class="scr dark noNav"><div class="bar"><button class="ib" onclick="back()" aria-label="Назад">${svgi('back')}</button><div class="logo">${BRAND}</div><span style="width:40px"></span></div>
   <div class="sub" style="margin:10px 0 0">Заказ №${o.id} · ${o.table=='take'?'с собой':'стол '+o.table}</div>
   <div class="stat" style="margin-top:10px">${names[o.st]}</div>
-  <div class="steps"><i class="on"></i><i class="${o.st>=1?'on':''}"></i><i class="${o.st>=2?'on':''}"></i></div>
-  <div style="color:#f4e8da99;font-size:14px">${o.st>=2?'Подойдите к стойке выдачи.':o.pay=='cash'?'Оплатите на кассе, когда заберёте.':'Оплата прошла (демо).'}</div>
+  <div class="steps"><i class="${o.st<4?'on':''}"></i><i class="${o.st>=1&&o.st<4?'on':''}"></i><i class="${o.st>=2&&o.st<4?'on':''}"></i></div>
+  <div style="color:#f4e8da99;font-size:14px">${o.st==4?'Заказ отменён.'+(o.spent?' Списанные бонусы вернутся на карту.':''):o.st==3?'Заказ выдан. Приятного аппетита!':o.st==2?'Подойдите к стойке выдачи.':o.pay=='cash'?'Оплатите на кассе, когда заберёте.':'Оплата прошла (демо).'}</div>
   <div class="oimg">${pic({a:o.lines[0].a,n:o.lines[0].n,img:o.lines[0].img})}</div>
   <div style="margin-top:26px">${o.lines.map(l=>`<div class="hrow" style="border-color:#f4e8da22"><span>${esc(l.n)} × ${l.qty}<small style="color:#f4e8da99">${l.opts.map(x=>esc(x.t)).join(' · ')}</small></span><b>${rub(l.unit*l.qty)}</b></div>`).join('')}
   <div class="hrow" style="border:0"><b>Итого</b><b>${rub(o.paid)}</b></div></div>
-  ${o.earn&&S.user?`<div class="hint" style="background:#f4e8da22;color:var(--cream)">★ ${S.user.srv?'Покажите QR-код баристе, чтобы получить бонусы за заказ':(o.credited?'Начислено':'Будет начислено')+' '+o.earn+' бонусов'}</div>`:''}
+  ${o.earn&&S.user&&o.st<4?`<div class="hint" style="background:#f4e8da22;color:var(--cream)">★ ${S.user.srv?'Покажите QR-код баристе, чтобы получить бонусы за заказ':(o.credited?'Начислено':'Будет начислено')+' '+o.earn+' бонусов'}</div>`:''}
   ${!S.user?`<button class="pill o" style="margin-top:12px" onclick="go('bonus')">Создать бонусную карту</button>`:''}
   <button class="pill" style="margin-top:12px" onclick="tab('menu')">Заказать ещё</button>
   <div style="color:#f4e8da88;margin-top:14px;text-align:center;font-size:13px">Статус обновляется сам, как только бариста отметит заказ.</div></div>`;
@@ -518,14 +530,14 @@ function regScr(){
   const r=reg;
   let h=`<div class="scr">${head(`<button class="ib" onclick="back()" aria-label="Назад">${svgi('back')}</button>`)}`;
   if(r.step==1&&r.mode=='login')h+=`<div class="h2">Вход</div><p class="mu" style="margin-bottom:12px">Введите номер, на который оформлена карта. Мы отправим код в SMS.</p>
-  <div class="field"><label>Телефон</label><input type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (900) 000-00-00" value="${esc(r.phone)}" oninput="this.value=fmtPhone(this.value);reg.phone=this.value"></div>
+  <div class="field"><label>Телефон</label><input type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (900) 000-00-00" value="${esc(r.phone)}" oninput="phoneIn(this,event)" onkeydown="if(event.key=='Enter')sendCode()"></div>
   ${r.err?`<div class="err">${r.err}</div>`:''}
   <button class="pill w" onclick="sendCode()">Получить код</button>
   <button class="pill o" style="margin-top:10px" onclick="regMode('reg')">Нет карты? Создать</button>`;
   else if(r.step==1)h+=`<div class="h2">Регистрация</div>
   <div class="field"><label>Имя</label><input type="text" maxlength="30" autocomplete="given-name" placeholder="Как вас зовут" value="${esc(r.name)}" oninput="reg.name=this.value"></div>
   <div class="field"><label>Дата рождения</label><input type="date" max="${new Date().toLocaleDateString('sv')}" value="${esc(r.birth)}" onchange="reg.birth=this.value"></div>
-  <div class="field"><label>Телефон</label><input type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (900) 000-00-00" value="${esc(r.phone)}" oninput="this.value=fmtPhone(this.value);reg.phone=this.value"></div>
+  <div class="field"><label>Телефон</label><input type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (900) 000-00-00" value="${esc(r.phone)}" oninput="phoneIn(this,event)" onkeydown="if(event.key=='Enter')sendCode()"></div>
   <label class="chk"><input type="checkbox" ${r.agree?'checked':''} onchange="reg.agree=this.checked">Согласен на обработку персональных данных и получение сообщений о бонусах</label>
   ${r.err?`<div class="err">${r.err}</div>`:''}
   ${r.exists?`<button class="pill w" style="margin-bottom:10px" onclick="regMode('login')">Войти по коду из SMS</button>`:''}
@@ -533,7 +545,7 @@ function regScr(){
   <button class="pill o" style="margin-top:10px" onclick="regMode('login')">Уже есть карта? Войти</button>`;
   else if(r.step==2)h+=`<div class="h2">Код из SMS</div><p class="mu">Мы отправили код на ${esc(r.phone)}</p>
   ${r.gen?`<div class="demo"><b>Демо-режим.</b> SMS не отправляются. Ваш код: <b style="font-size:17px;letter-spacing:.1em">${r.gen}</b></div>`:''}
-  <div class="code"><input type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="••••" value="${esc(r.code)}" oninput="this.value=this.value.replace(/\\D/g,'');reg.code=this.value"></div>
+  <div class="code"><input type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="••••" value="${esc(r.code)}" oninput="this.value=this.value.replace(/\\D/g,'');reg.code=this.value" onkeydown="if(event.key=='Enter')confirmCode()"></div>
   ${r.err?`<div class="err">${r.err}</div>`:''}
   <button class="pill w" onclick="confirmCode()">Подтвердить</button>
   <button class="pill o" style="margin-top:10px" onclick="resendCode()">Отправить код ещё раз</button>
@@ -654,6 +666,7 @@ function tick(){
   const auto=!(S.live&&Date.now()-S.live<20000);   // если на смене есть бариста, статусы меняет он
   let ch=false;
   S.orders.forEach(o=>{
+    if(S.mine.includes(o.id)&&o.st==4&&o.spent&&!o.refunded&&S.user&&!S.user.srv){o.refunded=true;ch=true;S.user.bonus+=o.spent;S.user.hist.unshift({t:Date.now(),text:'Возврат бонусов, заказ №'+o.id+' отменён',d:o.spent})}
     if(!S.mine.includes(o.id)||o.st>=3)return;
     if(auto){const e=Date.now()-o.t,n=e>110000?3:e>30000?2:e>8000?1:0;if(n>o.st){o.st=n;ch=true}}
     if(o.st>=2&&o.st<4&&!o.credited){o.credited=true;ch=true;if(S.user&&!S.user.srv&&o.earn){S.user.bonus+=o.earn;S.user.total+=o.paid;S.user.hist.unshift({t:Date.now(),text:'Заказ №'+o.id,d:o.earn})}}
