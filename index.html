@@ -390,6 +390,7 @@ function card(i){
   const closed=catClosed(S,i.c),price=(i.vs.length>1?'от ':'')+rub(minPrice(i));
   return `<div class="cd ${i.on&&!closed?'':'off'}"><button class="cd" style="width:100%" onclick="openItem(${i.id})"><div class="im">${pic(i)}</div><div class="nm">${esc(i.n)}</div></button><div class="rw"><span class="pr">${i.on?(closed?'кухня закрыта':price):'нет в наличии'}</span>${i.on&&!closed?`<button class="pl" onclick="openItem(${i.id})" aria-label="Выбрать и добавить">+</button>`:''}</div></div>`;
 }
+const pauseNote=()=>S.pause?`<div class="kn bad" style="padding:12px 14px;margin:0 0 14px;font-size:14px"><b>Приём заказов временно приостановлен.</b><br>Меню можно смотреть, а оформить заказ получится чуть позже. Мы скоро вернёмся.</div>`:'';
 const head=right=>`<div class="bar"><div class="logo">${BRAND}</div>${right}</div>`;
 function home(){
   syncCart();
@@ -401,6 +402,7 @@ function home(){
   return `<div class="scr">
   ${head(`<button class="ib" onclick="notifs()" aria-label="Уведомления">${svgi('bell')}${S.user?'':'<i class="dot"></i>'}</button>`)}
   ${installHint()}
+  ${pauseNote()}
   ${act?`<button class="strip" onclick="go('order',{id:${act.id}})"><div style="flex:1"><b>Заказ №${act.id}</b><span>${['Принят','Готовится','Готов, заберите'][act.st]}</span></div>${svgi('arrow','width:22px;height:22px;stroke:#f4e8da;fill:none;stroke-width:1.6')}</button>`:''}
   <div class="ban"><h3>${esc(S.banner.t)}</h3><p>${esc(S.banner.s)}</p><div class="art">${pic(bi||S.items[0])}</div><button class="go" onclick="${bi?`openItem(${bi.id})`:`tab('menu')`}" aria-label="Открыть">${svgi('arrow')}</button></div>
   ${S.user?`<button class="bonus" onclick="go('bonus')"><div class="st">★</div><div><b>${S.user.bonus} бонусов</b><span>Уровень «${S.bonus.names[level(S.user)]}» · начисляем ${S.bonus.rates[level(S.user)]}%</span></div></button>`:`<button class="bonus" onclick="go('bonus')"><div class="st">★</div><div><b>Бонусная карта</b><span>Создайте, чтобы копить баллы за заказы</span></div></button>`}
@@ -466,7 +468,7 @@ function cart(){
   if(!S.cart.length)return `<div class="scr">${head('<span></span>')}<div class="h2">Корзина</div><div class="empty">${svgi('cart','width:90px;stroke:#8c6a63;fill:none;stroke-width:1')}<br>В корзине пока пусто.<br>Выберите что-нибудь вкусное.</div><button class="pill w" onclick="tab('menu')">Перейти в меню</button></div>`;
   const c=calc(),u=S.user;
   if(!c.maxPay)useBonus=false;
-  return `<div class="scr">${head('<span></span>')}<div class="h2">Корзина</div>
+  return `<div class="scr">${head('<span></span>')}<div class="h2">Корзина</div>${pauseNote()}
   <div class="box">${S.cart.map((l,i)=>{const it=itemOf(S,l.iid),op=lineOpts(S,l);return `<div class="ln"><div class="th">${pic(it)}</div><div style="flex:1;min-width:0"><b>${esc(it.n)}</b><div class="o">${op.map(x=>esc(x.t)+(x.p?' (+'+x.p+')':'')).join(' · ')}${l.note?'<br>«'+esc(l.note)+'»':''}</div><div class="sm"><button onclick="cq(${i},-1)">−</button>${l.qty}<button onclick="cq(${i},1)">+</button></div></div><b>${rub(unit(l)*l.qty)}</b></div>`}).join('')}</div>
   <div class="lab ${tblErr&&!tbl?'er':''}" id="tblb">Где вы сидите${tblErr&&!tbl?' — выберите стол':''}</div>
   <div class="opts">${[1,2,3,4,5,6,7].map(n=>`<button class="opt ${tbl==n?'on':''}" onclick="tbl='${n}';keepDraw()">${n}</button>`).join('')}<button class="opt ${tbl=='take'?'on':''}" onclick="tbl='take';keepDraw()">С собой</button></div>
@@ -477,11 +479,12 @@ function cart(){
   :`<button class="bonus" onclick="go('bonus')"><div class="st">★</div><div><b>Копите бонусы</b><span>Создайте карту, и за этот заказ начислим баллы</span></div></button>`}
   <div class="lab">Комментарий к заказу</div><input type="text" maxlength="100" placeholder="Необязательно" value="${esc(gnote)}" oninput="gnote=this.value">
   <div class="box p"><div class="tot"><span>Сумма</span><span>${rub(c.sum)}</span></div>${c.spend?`<div class="tot"><span>Бонусами</span><span>−${rub(c.spend)}</span></div>`:''}${u?`<div class="tot"><span>Начислим бонусов</span><span class="pos">+${c.earn}</span></div>`:''}<div class="tot b"><span>К оплате</span><span>${rub(c.pay)}</span></div></div>
-  <button class="pill w" onclick="placeOrder()">${payM=='online'?'Оплатить '+rub(c.pay):'Оформить заказ'}</button></div>`;
+  <button class="pill w" ${S.pause?'disabled':''} onclick="placeOrder()">${S.pause?'Приём заказов приостановлен':payM=='online'?'Оплатить '+rub(c.pay):'Оформить заказ'}</button></div>`;
 }
 function cq(i,d){S.cart[i].qty=Math.min(9,S.cart[i].qty+d);if(S.cart[i].qty<=0)S.cart.splice(i,1);save();keepDraw()}
 function placeOrder(){
   reloadShop();syncCart();if(!S.cart.length)return;
+  if(S.pause){toast('Приём заказов временно приостановлен');keepDraw();return}
   if(S.cart.some(l=>{const i=itemOf(S,l.iid);return i&&catClosed(S,i.c)}))return toast('Кухня закрыта: уберите блюда из корзины');
   if(!tbl){tblErr=true;toast('Выберите стол или «С собой»');keepDraw();const t=$('#tblb');if(t)t.scrollIntoView({block:'center',behavior:'smooth'});return}
   const c=calc(),u=S.user;
@@ -671,9 +674,9 @@ function tick(){
     if(auto){const e=Date.now()-o.t,n=e>110000?3:e>30000?2:e>8000?1:0;if(n>o.st){o.st=n;ch=true}}
     if(o.st>=2&&o.st<4&&!o.credited){o.credited=true;ch=true;if(S.user&&!S.user.srv&&o.earn){S.user.bonus+=o.earn;S.user.total+=o.paid;S.user.hist.unshift({t:Date.now(),text:'Заказ №'+o.id,d:o.earn})}}
   });
-  const sig=JSON.stringify(S.orders.filter(o=>S.mine.includes(o.id)).map(o=>o.st));
+  const sig=JSON.stringify([!!S.pause,S.orders.filter(o=>S.mine.includes(o.id)).map(o=>o.st)]);
   if(sig!==tick.sig){tick.sig=sig;ch=true}
-  if(ch){saveAll();const a=document.activeElement;if(['order','home'].includes(R.route)&&!(a&&['INPUT','TEXTAREA'].includes(a.tagName)))keepDraw()}
+  if(ch){saveAll();const a=document.activeElement;if(['order','home','cart'].includes(R.route)&&!(a&&['INPUT','TEXTAREA'].includes(a.tagName)))keepDraw()}
 }
 /* фон страницы под цвет низа текущего экрана: если iOS оставит под приложением полоску, она сольётся с экраном */
 const PAGE_BG={splash:'linear-gradient(90deg,#44271e,#4a2d22,#442923)',dark:'#37090f',light:'#f4e8da'};

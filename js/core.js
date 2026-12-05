@@ -1,6 +1,6 @@
 /* Общее ядро: данные кофейни, пароли, TOTP, QR. Подключается в гостевом приложении и в обеих панелях. */
 const SHOP_KEY='bezpovoda_shop_v3',GUEST_KEY='bezpovoda_guest_v2';
-const SHOP_FIELDS=['groups','cats','items','mods','bonus','banner','orders','nextId','staff','breaks','brk','log','admin','base','week','live','demoStaff','kitchen'];
+const SHOP_FIELDS=['groups','cats','items','mods','bonus','banner','orders','nextId','staff','breaks','brk','log','admin','base','week','live','demoStaff','kitchen','pause','pauses'];
 const GUEST_FIELDS=['favs','cart','user','mine'];
 
 const ML=(ms,ps,alts)=>ms.map((m,i)=>({l:m+' мл',p:ps[i],...(alts?{alt:alts[i]}:{})}));
@@ -117,7 +117,7 @@ function seedShop(){
     bonus:{rates:[5,7,10],thresholds:[0,3000,8000],names:['Зерно','Эспрессо','Мокко'],maxPay:50,welcome:100},
     banner:{t:'Новогоднее предложение',s:'Ромовая бабка, медовик и чай с клюквой',item:29},
     orders:[],nextId:101,
-    staff:[],breaks:[],brk:{count:2,minutes:30},log:[],admin:null,
+    staff:[],breaks:[],brk:{count:2,minutes:30},log:[],admin:null,pause:null,pauses:[],
     base:{'Капучино':560,'Латте':450,'Американо':120,'Раф':210,'Флэт Уайт':140,'Мокачино':95,'Карамельный маккиато':80,'Матча латте классическая':70,'Облепиховый':85,'Глинтвейн':60,'Домашний завтрак':90,'Шакшука':75,'Карбонара':65,'Цезарь с курицей':55,'Вафля с карамельным соусом и мороженым':40},
     week:[41200,38500,45100,52300,61800,74200,0],
     live:0
@@ -156,6 +156,23 @@ function loadGuest(){return {...seedGuest(),...(readJSON(GUEST_KEY)||{})}}
 function saveGuest(S){try{localStorage.setItem(GUEST_KEY,JSON.stringify(pick(S,GUEST_FIELDS)))}catch(e){}}
 /* изменить общие данные: перечитать, применить, записать */
 function shopMut(fn){const S=loadShop();const r=fn(S);saveShop(S);return r}
+/* приостановка приёма заказов: S.pause = текущая остановка (или null), S.pauses = история для владельца */
+const PAUSE_REASONS=['Авария или поломка оборудования','Нет электричества или воды','Чрезвычайная ситуация','Срочная уборка','Другое'];
+function setPause(on,by,reason,note){
+  return shopMut(x=>{
+    x.pauses=x.pauses||[];const t=Date.now();
+    if(on){
+      if(x.pause)return false;
+      const e={id:t,t,by,reason,note:note||'',end:null,endBy:''};
+      x.pauses.unshift(e);x.pauses=x.pauses.slice(0,100);x.pause={id:t,t,by,reason,note:e.note};
+      logAct(x,by,'Приём заказов приостановлен: '+reason+(note?' ('+note+')':''));return true;
+    }
+    if(!x.pause)return false;
+    const e=x.pauses.find(p=>p.id==x.pause.id);if(e){e.end=t;e.endBy=by}
+    x.pause=null;logAct(x,by,'Приём заказов возобновлён');return true;
+  });
+}
+const fmtDur=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+' мин':Math.floor(m/60)+' ч '+(m%60?m%60+' мин':'')};
 function logAct(S,who,text){S.log.unshift({t:Date.now(),who,text});S.log=S.log.slice(0,80)}
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

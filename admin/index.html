@@ -120,6 +120,7 @@ function panel(){
   const y=scrollY;
   const body={home:homeTab,menu:menuTab,staff:staffTab,set:setTab,log:logTab,sec:secTab}[tabNow]();
   root.innerHTML=`<div class="wrap"><div class="top"><div class="logo">#безповода<small>управление · владелец</small></div><button class="btn o sm" onclick="logout()">Выйти</button></div>
+  ${S.pause?`<div class="note" style="background:#f3d3cd;color:#8a2b1c;margin:0 0 12px"><b>Приём заказов приостановлен</b> · ${esc(S.pause.by)}, с ${hm(S.pause.t)}. Причина: ${esc(S.pause.reason)}. <a href="#" onclick="tabNow='home';panel();return false" style="color:inherit">Подробнее</a></div>`:''}
   <div class="nav">${TABS.map(([k,l])=>`<button class="${tabNow==k?'on':''}" onclick="tabNow='${k}';touch();panel();scrollTo(0,0)">${l}</button>`).join('')}</div>${body}</div>`;
   scrollTo(0,y);
 }
@@ -134,24 +135,30 @@ function homeTab(){
   const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],ti=(new Date().getDay()+6)%7;
   const real=S.orders.filter(o=>o.st<4).reduce((a,o)=>a+(o.paid!=null?o.paid:o.sum),0),w=S.week.map((v,i)=>i==ti?v+real:v),wm=Math.max(...w,1);
   const live=S.orders.filter(o=>o.st<3).length;
-  const act=S.breaks.filter(b=>b.day==dayKey()&&b.st=='active');
   return `<div class="kpi"><div><span>Заказов в работе</span><b>${live}</b></div><div><span>Позиций</span><b>${qty.toLocaleString('ru-RU')}</b></div><div><span>Выручка</span><b>${Math.round(rev/1000)} тыс</b></div><div><span>Ср. цена</span><b>${qty?Math.round(rev/qty):0} ₽</b></div></div>
   <div class="cols eq"><div class="card w"><h3 style="margin-bottom:12px">Что заказывают</h3>
   <div class="nav">${[['day','День'],['week','Неделя'],['month','Месяц'],['all','Всё время']].map(([p,l])=>`<button class="${period==p?'on':''}" onclick="period='${p}';panel()">${l}</button>`).join('')}</div>
   ${e.map(([n,v])=>`<div style="margin-bottom:12px"><div class="row" style="border:0;padding:0"><span>${esc(n)}</span><b>${v}</b></div><div class="bar" style="width:${Math.max(4,v/mx*100)}%"></div></div>`).join('')}
   <p class="mu">Часть данных условная. Заказы из приложения для гостей добавляются сюда сразу.</p></div>
-  <div><div class="card w"><h3>Выручка по дням недели</h3><div class="week">${w.map((v,i)=>`<div class="${i==ti?'today':''}"><i style="height:${Math.max(4,v/wm*90)}px"></i>${days[i]}</div>`).join('')}</div></div>${breaksCard(act)}</div></div>`;
+  <div><div class="card w"><h3>Выручка по дням недели</h3><div class="week">${w.map((v,i)=>`<div class="${i==ti?'today':''}"><i style="height:${Math.max(4,v/wm*90)}px"></i>${days[i]}</div>`).join('')}</div></div>${pauseCard()}</div></div>`;
 }
-function breaksCard(act){
-  const today=S.breaks.filter(b=>b.day==dayKey()&&b.st!='cancel'),by={};
-  today.forEach(b=>(by[b.staff]=by[b.staff]||[]).push(b));
-  const nm=id=>(S.staff.find(s=>s.id==id)||{name:'—'}).name;
-  return `<div class="card w"><h3>Перерывы сегодня</h3>
-  ${act.length?`<div class="note" style="margin-top:10px">Сейчас на перерыве: ${act.map(b=>{const r=b.min-Math.floor((Date.now()-b.start)/60000);return esc(nm(b.staff))+(r>=0?' (ещё '+r+' мин)':' (превысил на '+(-r)+' мин)')}).join(', ')}</div>`:''}
-  ${Object.keys(by).length?Object.entries(by).map(([id,arr])=>`<div style="margin-top:12px"><div class="row" style="border:0;padding:0"><b>${esc(nm(id))}</b><span class="mu">${arr.length} из ${S.brk.count}</span></div>${arr.map(b=>{const d=b.end?Math.round((b.end-b.start)/60000):null,over=d!=null&&d>b.min;return `<div class="row"><span>${b.st=='planned'?'План на '+b.plan:hm(b.start)+(b.end?'–'+hm(b.end):' · идёт')}</span>${b.st=='planned'?`<span class="pill p1">${b.min} мин</span>`:d!=null?`<span class="pill ${over?'p0':'p2'}">${d} мин${over?' · +'+(d-b.min):''}</span>`:'<span class="pill p1">идёт</span>'}</div>`}).join('')}</div>`).join(''):'<p class="mu" style="margin-top:10px">Сегодня перерывов не было.</p>'}
-  <label class="l">Лимиты на смену</label><div class="grid2"><div><span class="mu">Перерывов</span><input type="number" min="0" max="6" value="${S.brk.count}" onchange="setBrk('count',this.value)"></div><div><span class="mu">Минут каждый</span><input type="number" min="5" max="120" value="${S.brk.minutes}" onchange="setBrk('minutes',this.value)"></div></div></div>`;
+function pauseCard(){
+  const P=S.pause,hist=(S.pauses||[]).slice(0,15);
+  return `<div class="card w"><h3>Приём заказов</h3>
+  ${P?`<div class="note" style="background:#f3d3cd;color:#8a2b1c;margin-top:10px"><b>Сейчас приём приостановлен</b><br>${esc(P.by)} · с ${hm(P.t)} (${fmtDur(Date.now()-P.t)})<br>Причина: ${esc(P.reason)}${P.note?'. '+esc(P.note):''}</div>
+  <button class="btn full" style="margin-top:10px" onclick="ownerResume()">Возобновить приём заказов</button>`
+  :`<div class="row" style="border:0"><span>Статус</span><span class="pill p2">приём идёт</span></div>
+  <button class="btn red full" onclick="ownerPause()">Приостановить приём заказов</button>`}
+  <label class="l" style="margin-top:14px">Последние остановки</label>
+  ${hist.length?hist.map(e=>`<div class="row" style="align-items:flex-start"><span><b>${esc(e.reason)}</b>${e.note?`<div class="mu">${esc(e.note)}</div>`:''}<div class="mu">Остановил: ${esc(e.by)}${e.end?` · возобновил: ${esc(e.endBy)}`:''}</div></span><span class="mu" style="text-align:right;white-space:nowrap">${new Date(e.t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}, ${hm(e.t)}<br>${e.end?fmtDur(e.end-e.t):'идёт'}</span></div>`).join(''):'<p class="mu">Остановок не было.</p>'}</div>`;
 }
-function setBrk(k,v){v=+v;mut(x=>{x.brk[k]=k=='count'?Math.max(0,Math.min(6,v||0)):Math.max(5,Math.min(120,v||30));logAct(x,'Владелец','Изменены лимиты перерывов')});touch();panel()}
+function ownerPause(){
+  const r=prompt('Причина остановки приёма заказов:\n1 — Авария или поломка оборудования\n2 — Нет электричества или воды\n3 — Чрезвычайная ситуация\n4 — Срочная уборка\n5 — Другое\n\nВведите номер 1–5:');
+  const i=parseInt(r,10)-1;if(!(i>=0&&i<PAUSE_REASONS.length))return;
+  if(!confirm('Приостановить приём заказов?\nГости не смогут оформлять новые заказы.'))return;
+  setPause(true,'Владелец',PAUSE_REASONS[i],'');S=loadShop();touch();panel();
+}
+function ownerResume(){if(!confirm('Возобновить приём заказов?'))return;setPause(false,'Владелец');S=loadShop();touch();panel()}
 /* меню */
 function menuTab(){
   const cats=S.cats.map(c=>c.n).filter(n=>S.items.some(i=>i.c==n));
@@ -203,6 +210,7 @@ function staffTab(){
   <div style="padding:2px 0 14px"><div class="row"><span>Доступ к панели смены</span><label class="tg"><input type="checkbox" ${s.active?'checked':''} onchange="stf(${s.id},'active')"><span></span></label></div>
   <div class="row"><span>Менять цены</span><label class="tg"><input type="checkbox" ${s.price?'checked':''} onchange="stf(${s.id},'price')"><span></span></label></div>
   <div class="row"><span>Стоп-лист</span><label class="tg"><input type="checkbox" ${s.stop?'checked':''} onchange="stf(${s.id},'stop')"><span></span></label></div>
+  <div class="row"><span>Приостанавливать приём заказов <span class="mu">(экстренная кнопка)</span></span><label class="tg"><input type="checkbox" ${s.pause?'checked':''} onchange="stf(${s.id},'pause')"><span></span></label></div>
   <label class="l">Новый пароль</label><div style="display:flex;gap:8px"><input type="text" id="np${s.id}" placeholder="Не короче 8 символов" autocomplete="off"><button class="btn sm o" style="margin-bottom:10px;white-space:nowrap" onclick="$('#np${s.id}').value=genPassword()">Сгенерировать</button></div>
   <button class="btn sm" onclick="setStaffPw(${s.id})">Сменить пароль</button> <button class="btn sm red" onclick="delStaff(${s.id})">Удалить сотрудника</button></div></details>`).join(''):'<p class="mu">Сотрудников пока нет.</p>'}</div>
   <div class="card w"><h3 style="margin-bottom:6px">Новый сотрудник</h3><div class="grid2"><input type="text" id="sn" placeholder="Имя" maxlength="30"><select id="sr"><option>Бариста</option><option>Администратор</option></select></div>
@@ -219,7 +227,7 @@ async function addStaff(){
   const name=$('#sn').value.trim(),lg=$('#sl').value.trim().toLowerCase(),pw=$('#sp').value;
   if(!name)return toast('Введите имя');if(!/^[a-z0-9._-]{3,30}$/.test(lg))return toast('Логин: латиница и цифры, от 3 знаков');
   if(S.staff.some(s=>s.login.toLowerCase()==lg))return toast('Такой логин уже есть');if(pw.length<8)return toast('Пароль: не короче 8 символов');
-  const c=await makeCred(pw);mut(x=>{x.staff.push({id:Date.now(),name,role:$('#sr').value,login:lg,...c,price:false,stop:true,active:true});logAct(x,'Владелец','Добавлен сотрудник '+name)});toast('Сотрудник создан');panel();
+  const c=await makeCred(pw);mut(x=>{x.staff.push({id:Date.now(),name,role:$('#sr').value,login:lg,...c,price:false,stop:true,pause:false,active:true});logAct(x,'Владелец','Добавлен сотрудник '+name)});toast('Сотрудник создан');panel();
 }
 /* настройки */
 function setTab(){
