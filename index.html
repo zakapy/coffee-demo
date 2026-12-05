@@ -37,7 +37,8 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .dark{background:radial-gradient(120% 70% at 20% 0%,var(--wine-l) 0%,var(--wine) 45%,var(--wine-d) 100%);color:var(--cream)}
 .noNav{padding-bottom:calc(28px + max(env(safe-area-inset-bottom),var(--gap,0px)))}
 .bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;min-height:40px}
-.logo{font-family:var(--disp);font-weight:200;font-size:25px;letter-spacing:-.01em}
+.logo{font-family:var(--disp);font-weight:200;font-size:25px;letter-spacing:-.01em;display:flex;align-items:center}
+.logo .lg{height:30px;width:auto;display:block}.logo .lt{display:none}.dark .logo .dk{display:none}.dark .logo .lt{display:block}
 .ib{width:40px;height:40px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;position:relative}
 .ib svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .ib.fill svg{fill:var(--cream)}
@@ -133,6 +134,7 @@ input:focus,textarea:focus{border-color:var(--wine)}
 .stat{font-family:var(--disp);font-weight:200;font-size:26px;text-transform:uppercase;line-height:1.1}
 .card{position:relative;border-radius:30px;padding:24px;background:linear-gradient(135deg,var(--wine-l),var(--wine-d));color:var(--cream);overflow:hidden;margin-bottom:16px}
 .card:before{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:#fff1}
+.card:after{content:"";position:absolute;right:84px;bottom:-46px;width:210px;height:210px;background:url(img/mark.png) center/contain no-repeat;opacity:.1;pointer-events:none;z-index:0}.card>*{z-index:1}
 .card .lv{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.75;position:relative}
 .card .bal{font-family:var(--disp);font-weight:200;font-size:46px;margin:6px 0 2px;position:relative}
 .card .nm{font-size:17px;font-weight:400;margin-top:20px;position:relative}
@@ -279,7 +281,7 @@ const saveAll=()=>{syncClient();saveShop(S);saveGuest(S)};
 const reloadShop=()=>{Object.assign(S,loadShop())};
 const $=s=>document.querySelector(s);
 const pic=(i,sv)=>i.img?`<img src="${i.img}" alt="${esc(i.n)}" decoding="sync" loading="lazy" onerror="this.outerHTML=art('${i.a}')">`:art(i.a);
-const BRAND='#безповода';
+const BRAND='<img class="lg dk" src="img/logo-h.png" alt="Без повода"><img class="lg lt" src="img/logo-h-light.png" alt="Без повода">';
 const ic={
   home:'<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
