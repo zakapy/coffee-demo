@@ -244,7 +244,7 @@ function setTab(){
   <div class="card w"><h3 style="margin-bottom:6px">Бонусная система</h3>
   ${bo.names.map((n,i)=>`<div class="row"><span>Уровень «${esc(n)}»: начисление, %</span><input class="pi" type="number" min="0" max="30" value="${bo.rates[i]}" onchange="setBonus('rates',${i},this.value)"></div>`).join('')}
   ${bo.names.slice(1).map((n,i)=>`<div class="row"><span>Порог «${esc(n)}», ₽ потрачено</span><input class="pi" type="number" min="0" value="${bo.thresholds[i+1]}" onchange="setBonus('thresholds',${i+1},this.value)"></div>`).join('')}
-  <div class="row"><span>Макс. доля заказа, которую можно оплатить бонусами, %</span><input class="pi" type="number" min="0" max="100" value="${bo.maxPay}" onchange="setBonus('maxPay',0,this.value)"></div>
+  <div class="row"><span>Сколько % от баланса бонусов гость может потратить за один заказ, %</span><input class="pi" type="number" min="0" max="100" value="${bo.maxPay}" onchange="setBonus('maxPay',0,this.value)"></div>
   <div class="row"><span>Приветственный бонус</span><input class="pi" type="number" min="0" value="${bo.welcome}" onchange="setBonus('welcome',0,this.value)"></div></div>`;
 }
 function setCat(i,on){mut(x=>{x.cats[i].on=on?1:0;logAct(x,'Владелец',`Раздел «${x.cats[i].n}»: ${on?'показан':'скрыт'}`)});touch()}

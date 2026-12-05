@@ -459,7 +459,7 @@ function fav(){
 }
 function calc(){
   const sum=cartSum(),u=S.user;
-  const maxPay=u?Math.min(u.bonus,Math.floor(sum*S.bonus.maxPay/100)):0;
+  const maxPay=u?Math.min(sum,Math.floor(u.bonus*S.bonus.maxPay/100)):0;
   const spend=u&&useBonus?Math.max(0,Math.min(maxPay,bonusAmt==null?maxPay:bonusAmt)):0,pay=sum-spend;
   const earn=u?Math.floor(pay*S.bonus.rates[level(u)]/100):0;
   return {sum,maxPay,spend,pay,earn};
@@ -476,7 +476,7 @@ function cart(){
   <div class="lab">Оплата</div>
   <div class="opts"><button class="opt ${payM=='cash'?'on':''}" onclick="payM='cash';keepDraw()">На кассе<em>наличные / карта</em></button><button class="opt ${payM=='online'?'on':''}" onclick="payM='online';keepDraw()">Онлайн<em>демо</em></button></div>
   <div class="lab">Бонусы</div>
-  ${u&&!u.srv?`<div class="box"><div class="sw"><div><div class="t">Оплатить бонусами</div><div class="d">У вас ${u.bonus} бонусов (1 бонус = 1 ₽). Можно оплатить не больше ${S.bonus.maxPay}% заказа: ${c.maxPay?'до '+c.maxPay+' ₽ из '+rub(c.sum):'для этого заказа недоступно'}</div></div><label class="tg"><input type="checkbox" ${useBonus?'checked':''} ${c.maxPay?'':'disabled'} onchange="useBonus=this.checked;bonusAmt=null;keepDraw()"><span></span></label></div>${useBonus&&c.maxPay>1?`<div style="padding:4px 0 12px"><div class="row" style="border:0;padding:4px 0 8px"><span class="mu">Спишем</span><b id="bsp">${c.spend} ₽</b></div><input type="range" min="0" max="${c.maxPay}" step="1" value="${c.spend}" style="width:100%;accent-color:var(--wine)" oninput="$('#bsp').textContent=this.value+' ₽'" onchange="bonusAmt=+this.value;keepDraw()"><div class="row" style="border:0;padding:6px 0 0"><span class="mu">0</span><button class="opt" style="padding:7px 14px;font-size:13px" onclick="bonusAmt=null;keepDraw()">Максимум: ${c.maxPay}</button></div></div>`:''}</div>`
+  ${u&&!u.srv?`<div class="box"><div class="sw"><div><div class="t">Оплатить бонусами</div><div class="d">На балансе ${u.bonus} бонусов (1 бонус = 1 ₽). За один заказ можно потратить ${S.bonus.maxPay}% от баланса — ${c.maxPay?'то есть до '+c.maxPay+' бонусов':'сейчас недоступно'}</div></div><label class="tg"><input type="checkbox" ${useBonus?'checked':''} ${c.maxPay?'':'disabled'} onchange="useBonus=this.checked;bonusAmt=null;keepDraw()"><span></span></label></div>${useBonus&&c.maxPay>1?`<div style="padding:4px 0 12px"><div class="row" style="border:0;padding:4px 0 8px"><span class="mu">Спишем</span><b id="bsp">${c.spend} ₽</b></div><input type="range" min="0" max="${c.maxPay}" step="1" value="${c.spend}" style="width:100%;accent-color:var(--wine)" oninput="$('#bsp').textContent=this.value+' ₽'" onchange="bonusAmt=+this.value;keepDraw()"><div class="row" style="border:0;padding:6px 0 0"><span class="mu">0</span><button class="opt" style="padding:7px 14px;font-size:13px" onclick="bonusAmt=null;keepDraw()">Максимум: ${c.maxPay}</button></div></div>`:''}</div>`
   :`<button class="bonus" onclick="go('bonus')"><div class="st">★</div><div><b>Копите бонусы</b><span>Создайте карту, и за этот заказ начислим баллы</span></div></button>`}
   <div class="lab">Комментарий к заказу</div><input type="text" maxlength="100" placeholder="Необязательно" value="${esc(gnote)}" oninput="gnote=this.value">
   <div class="box p"><div class="tot"><span>Сумма</span><span>${rub(c.sum)}</span></div>${c.spend?`<div class="tot"><span>Бонусами</span><span>−${rub(c.spend)}</span></div>`:''}${u?`<div class="tot"><span>Начислим бонусов</span><span class="pos">+${c.earn}</span></div>`:''}<div class="tot b"><span>К оплате</span><span>${rub(c.pay)}</span></div></div>
@@ -515,7 +515,7 @@ function bonus(){
   const u=S.user;
   if(!u)return `<div class="scr">${head(`<button class="ib" onclick="back()" aria-label="Назад">${svgi('back')}</button>`)}<div class="h2">Бонусная карта</div>
   <div class="card" style="min-height:190px"><div class="lv">карта лояльности</div><div class="bal" style="font-size:30px;line-height:1.15;margin-top:14px">Копите баллы<br>за каждый заказ</div><div style="font-size:14px;opacity:.85;margin-top:12px;max-width:62%;position:relative">От ${S.bonus.rates[0]}% до ${S.bonus.rates[2]}% бонусами, подарок на день рождения</div></div>
-  <div class="box p"><div class="tot"><span>Приветственный бонус</span><b>+${S.bonus.welcome}</b></div><div class="tot"><span>Начисление с заказа</span><b>${S.bonus.rates[0]}–${S.bonus.rates[2]}%</b></div><div class="tot"><span>Оплата бонусами</span><b>до ${S.bonus.maxPay}%</b></div></div>
+  <div class="box p"><div class="tot"><span>Приветственный бонус</span><b>+${S.bonus.welcome}</b></div><div class="tot"><span>Начисление с заказа</span><b>${S.bonus.rates[0]}–${S.bonus.rates[2]}%</b></div><div class="tot"><span>Тратить за заказ</span><b>до ${S.bonus.maxPay}% баланса</b></div></div>
   <p class="mu" style="margin:0 4px 16px">Пока карты нет, баллы за заказы не копятся. Регистрация занимает минуту: имя, дата рождения и номер телефона с кодом из SMS.</p>
   <button class="pill w" onclick="startReg()">Создать карту</button><button class="pill o" style="margin-top:10px" onclick="startReg('login')">У меня уже есть карта, войти</button></div>`;
   const k=level(u),th=S.bonus.thresholds,next=th[k+1],pr=next?Math.min(100,(u.total-th[k])/(next-th[k])*100):100;
