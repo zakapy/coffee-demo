@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS bonus_history(
   delta INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL
 );`);
 try { db.exec('ALTER TABLE sms_codes ADD COLUMN provider_id TEXT'); } catch (e) {} // id запроса mobile-id
+try { db.exec('ALTER TABLE users ADD COLUMN last_buy INTEGER'); } catch (e) {} // последняя покупка (для сброса уровня)
+try { db.exec('ALTER TABLE users ADD COLUMN bd_year INTEGER'); } catch (e) {}  // год последнего подарка на день рождения
+db.exec('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
 module.exports = db;
 db.exec(`
 CREATE TABLE IF NOT EXISTS staff(

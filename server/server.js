@@ -38,7 +38,25 @@ function normPhone(v) {
 }
 const validBirth = b => /^\d{4}-\d{2}-\d{2}$/.test(b) && b >= '1920-01-01' && new Date(b) <= new Date() && !isNaN(new Date(b));
 const levelOf = total => { let k = 0; LEVELS.thresholds.forEach((t, i) => { if (total >= t) k = i; }); return k; };
-const userDto = u => ({ id: u.id, phone: '+' + u.phone, name: u.name, birth: u.birth, bonus: u.bonus, total: u.total, since: u.created_at, level: levelOf(u.total) });
+const userDto = u => ({ id: u.id, phone: '+' + u.phone, name: u.name, birth: u.birth, bonus: u.bonus, total: u.total, since: u.created_at, level: levelOf(u.total), last: u.last_buy || u.created_at });
+const DECAY_MS = 30 * 864e5;
+const getSetting = (k, d) => { const r = db.prepare('SELECT v FROM settings WHERE k=?').get(k); return r ? r.v : d; };
+const birthdayBonus = () => Math.max(0, parseInt(getSetting('birthday_bonus', process.env.BIRTHDAY_BONUS || '100'), 10) || 0);
+/* Правила по времени: 30 дней без покупок → уровень на первый (бонусы целы); в день рождения — подарок раз в год */
+function refresh(u) {
+  if (!u) return u;
+  const t = now(), d = new Date(t), hist = (delta, text) => db.prepare('INSERT INTO bonus_history(user_id,delta,text,created_at) VALUES(?,?,?,?)').run(u.id, delta, text, t);
+  if (u.total > 0 && t - (u.last_buy || u.created_at) > DECAY_MS) {
+    if (levelOf(u.total) > 0) hist(0, `Уровень сброшен до «${LEVELS.names[0]}»: 30 дней без заказов. Бонусы сохранены`);
+    db.prepare('UPDATE users SET total=0 WHERE id=?').run(u.id);
+  }
+  const md = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, bb = birthdayBonus();
+  if (u.birth.slice(5) === md && u.bd_year !== d.getFullYear() && bb > 0) {
+    db.prepare('UPDATE users SET bonus=bonus+?, bd_year=? WHERE id=?').run(bb, d.getFullYear(), u.id);
+    hist(bb, 'Подарок на день рождения');
+  }
+  return db.prepare('SELECT * FROM users WHERE id=?').get(u.id);
+}
 const maskPhone = p => `+7 (${p.slice(1, 4)}) ***-${p.slice(7, 9)}-${p.slice(9, 11)}`;
 
 /* ---------- SMS-коды: регистрация и вход ---------- */
@@ -126,6 +144,7 @@ async function verifyCode(mode, body) {
     db.prepare('INSERT INTO sessions(token_hash,user_id,created_at) VALUES(?,?,?)').run(hmac(token), user.id, t);
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
+  user = refresh(user);
   return { token, user: userDto(user), hist: histOf(user.id) };
 }
 
@@ -135,7 +154,7 @@ function authUser(req) {
   const tk = bearer(req);
   const u = tk && db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?').get(hmac(tk));
   if (!u) throw new HttpError(401, 'Требуется вход', { code: 'auth' });
-  return u;
+  return refresh(u);
 }
 const histOf = uid => db.prepare('SELECT created_at t, text, delta d FROM bonus_history WHERE user_id=? ORDER BY id DESC LIMIT 50').all(uid);
 const me = req => { const u = authUser(req); return { user: userDto(u), hist: histOf(u.id) }; };
@@ -166,6 +185,13 @@ function setupStaff() {
   else { const [s, x] = cur.pass_hash.split(':'); if (!eq(x, scrypt(pw, s))) db.prepare('UPDATE staff SET pass_hash=? WHERE id=?').run(h, cur.id); }
 }
 setupStaff();
+(function setupOwner() { // владелец для серверной части админки: OWNER_LOGIN + OWNER_PASSWORD
+  const pw = process.env.OWNER_PASSWORD, login = (process.env.OWNER_LOGIN || 'owner').toLowerCase();
+  if (!pw) return;
+  const salt = crypto.randomBytes(16).toString('hex'), h = salt + ':' + scrypt(pw, salt), cur = db.prepare('SELECT * FROM staff WHERE login=?').get(login);
+  if (!cur) db.prepare('INSERT INTO staff(login,name,role,pass_hash) VALUES(?,?,?,?)').run(login, 'Владелец', 'Владелец', h);
+  else { const [s0, x] = cur.pass_hash.split(':'); if (!eq(x, scrypt(pw, s0))) db.prepare('UPDATE staff SET pass_hash=? WHERE id=?').run(h, cur.id); }
+})();
 const fails = new Map(); // ip|login → {n, until}
 function staffLogin(body, ip) {
   const login = String(body.login || '').trim().toLowerCase(), key = ip + '|' + login, f = fails.get(key) || { n: 0, until: 0 };
@@ -190,7 +216,7 @@ function authStaff(req) {
 const tkSig = p => hmac('tk:' + p).slice(0, 24);
 function lookup(req, body) {
   const st = authStaff(req), { uid, nonce } = parseQr(body.qr);
-  const u = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
+  const u = refresh(db.prepare('SELECT * FROM users WHERE id=?').get(uid));
   if (!u || u.phone.startsWith('deleted-')) throw new HttpError(404, 'Карта не найдена');
   // QR одноразовый: после считывания повторно не сработает (скриншот бесполезен)
   if (db.prepare('INSERT OR IGNORE INTO qr_used(nonce,used_at) VALUES(?,?)').run(nonce, now()).changes === 0)
@@ -220,18 +246,35 @@ function accrue(req, body) {
   const uid = +m[2], t = now();
   db.exec('BEGIN');
   try {
-    const u = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
+    const u = refresh(db.prepare('SELECT * FROM users WHERE id=?').get(uid));
     if (!u) throw new HttpError(404, 'Карта не найдена');
     const k = levelOf(u.total), rate = LEVELS.rates[k], earn = Math.floor(amount * rate / 100);
     try { db.prepare('INSERT INTO accruals(ticket,user_id,staff_id,amount,earn,rate,created_at) VALUES(?,?,?,?,?,?,?)').run(m[0], uid, st.id, amount, earn, rate, t); }
     catch (e) { throw new HttpError(409, 'Это начисление уже выполнено', { code: 'done' }); }
-    db.prepare('UPDATE users SET bonus=bonus+?, total=total+? WHERE id=?').run(earn, amount, uid);
+    db.prepare('UPDATE users SET bonus=bonus+?, total=total+?, last_buy=? WHERE id=?').run(earn, amount, t, uid);
     db.prepare('INSERT INTO bonus_history(user_id,delta,text,created_at) VALUES(?,?,?,?)').run(uid, earn, `Заказ на ${amount} ₽`, t);
     const nu = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
     db.exec('COMMIT');
     console.log(`[accrual] staff=${st.login} user=${uid} amount=${amount} earn=${earn}`);
     return { ok: true, earn, rate, amount, bonus: nu.bonus, total: nu.total, level: LEVELS.names[levelOf(nu.total)], name: nu.name };
   } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+/* ---------- владелец: клиенты и настройки ---------- */
+function authOwner(req) { const s = authStaff(req); if (s.role !== 'Владелец') throw new HttpError(403, 'Только для владельца'); return s; }
+function adminClients(req) {
+  authOwner(req);
+  const rows = db.prepare("SELECT * FROM users WHERE phone NOT LIKE 'deleted-%' ORDER BY created_at DESC").all(), t = now();
+  const clients = rows.map(u => { const last = u.last_buy || u.created_at, k = t - last > DECAY_MS ? 0 : levelOf(u.total);
+    return { name: u.name, phone: '+' + u.phone, bonus: u.bonus, level: LEVELS.names[k], since: u.created_at, last: u.last_buy || null, birth: u.birth }; });
+  return { clients, count: clients.length, totalBonus: clients.reduce((a, c) => a + c.bonus, 0), birthdayBonus: birthdayBonus() };
+}
+function adminSettings(req, body) {
+  authOwner(req);
+  const v = Math.round(+body.birthdayBonus);
+  if (!Number.isFinite(v) || v < 0 || v > 100000) throw new HttpError(400, 'Укажите число от 0 до 100000');
+  db.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run('birthday_bonus', String(v));
+  return { ok: true, birthdayBonus: v };
 }
 
 /* ---------- HTTP ---------- */
@@ -246,6 +289,8 @@ const routes = {
   'POST /api/staff/login': (r, b, ip) => staffLogin(b, ip),
   'POST /api/staff/lookup': (r, b) => lookup(r, b),
   'POST /api/staff/accrue': (r, b) => accrue(r, b),
+  'POST /api/admin/clients': r => adminClients(r),
+  'POST /api/admin/settings': (r, b) => adminSettings(r, b),
   'POST /api/sms/callback': (r, b) => { console.log('[sms callback]', JSON.stringify(b)); return { ok: true }; },
   'GET /api/sms/callback': r => { console.log('[sms callback]', r.url); return { ok: true }; },
 };

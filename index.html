@@ -272,7 +272,10 @@ function twig(c){
 }
 let S={...loadShop(),...loadGuest()};
 const save=()=>saveGuest(S);
-const saveAll=()=>{saveShop(S);saveGuest(S)};
+const DAY=864e5,DECAY_DAYS=30,bdBonus=()=>S.bonus.birthday==null?100:S.bonus.birthday;
+/* реестр карт для владельца (тестовый режим без сервера) */
+function syncClient(){const u=S.user;if(!u||u.srv||!u.cid)return;S.clients={...(loadShop().clients||{}),[u.cid]:{name:u.name,phone:u.phone,bonus:u.bonus,total:u.total,since:u.since,last:u.last||null,birth:u.birth}}}
+const saveAll=()=>{syncClient();saveShop(S);saveGuest(S)};
 const reloadShop=()=>{Object.assign(S,loadShop())};
 const $=s=>document.querySelector(s);
 const pic=(i,sv)=>i.img?`<img src="${i.img}" alt="${esc(i.n)}" decoding="sync" loading="lazy" onerror="this.outerHTML=art('${i.a}')">`:art(i.a);
@@ -316,6 +319,14 @@ function quickAdd(id,e){
   if(catClosed(S,it.c))return toast('Кухня сейчас закрыта');
   if((it.ch||[]).length)return openItem(id);
   addLine(newLine(it));toast('«'+it.n+'» в корзине');paintTabs();
+}
+/* правила по времени (тестовый режим; на сервере то же делает сервер): сброс уровня через 30 дней без заказов и подарок на день рождения */
+function rules(){
+  const u=S.user;if(!u||u.srv)return false;let ch=false;const t=Date.now(),d=new Date(t);
+  if(u.total>0&&t-(u.last||u.since||t)>DECAY_DAYS*DAY){const was=level(u);u.total=0;ch=true;if(was>0){u.hist.unshift({t,text:'Уровень сброшен до «'+S.bonus.names[0]+'»: 30 дней без заказов. Бонусы сохранены',d:0});toast('Уровень сброшен до «'+S.bonus.names[0]+'»: 30 дней без заказов. Бонусы целы')}}
+  const md=String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(u.birth&&u.birth.slice(5)==md&&u.bdYear!==d.getFullYear()&&bdBonus()>0){u.bonus+=bdBonus();u.bdYear=d.getFullYear();u.hist.unshift({t,text:'Подарок на день рождения',d:bdBonus()});ch=true;toast('С днём рождения! +'+bdBonus()+' бонусов')}
+  if(ch){saveAll();loadQr()}return ch;
 }
 function level(u){let k=0;S.bonus.thresholds.forEach((t,i)=>{if(u.total>=t)k=i});return k}
 const maskPhone=p=>p.replace(/(\+7 \(\d{3}\)) \d{3}-(\d{2})-(\d{2})/,'$1 ***-$2-$3');
@@ -523,6 +534,7 @@ function bonus(){
   return `<div class="scr">${head(`<button class="ib" onclick="back()" aria-label="Назад">${svgi('back')}</button>`)}
   <div class="card"><div class="lv">уровень «${S.bonus.names[k]}» · ${S.bonus.rates[k]}%</div><div class="bal">${u.bonus}</div><div style="font-size:13px;opacity:.8;position:relative">бонусов, 1 бонус = 1 ₽</div><div class="nm">${esc(u.name)}<div style="font-size:13px;font-weight:500;opacity:.75;margin-top:2px">${esc(maskPhone(u.phone))}</div></div><div class="qr" data-qr onclick="bigQr()" style="cursor:pointer">${qrHtml()}</div></div>
   <div class="box p"><div class="tot" style="padding:0"><span>${next?'До уровня «'+S.bonus.names[k+1]+'»':'Максимальный уровень'}</span><b>${next?rub(next-u.total):'★'}</b></div><div class="prog"><i style="width:${pr}%"></i></div></div>
+  <div class="mu" style="margin:-6px 4px 14px;font-size:13px">${k>0?`Сделайте заказ в ближайшие ${Math.max(1,Math.ceil(DECAY_DAYS-(Date.now()-(u.last||u.since||Date.now()))/DAY))} дн., иначе уровень вернётся на «${S.bonus.names[0]}». `:''}Если 30 дней нет заказов, уровень сбрасывается до «${S.bonus.names[0]}» (${S.bonus.rates[0]}%), а бонусы остаются при вас.${bdBonus()>0?` В день рождения дарим ${bdBonus()} бонусов.`:''}</div>
   <div class="mu" style="margin:0 4px 6px">Покажите QR-код баристе: он начислит бонусы за заказ. Нажмите на код, чтобы увеличить.${u.srv?'':' Тестовый режим: данные карты хранятся в этом браузере.'}</div>
   <div class="lab">История бонусов</div><div class="box">${u.hist.length?u.hist.slice(0,8).map(h=>`<div class="hrow"><span>${esc(h.text)}<small>${new Date(h.t).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}</small></span><span class="${h.d>0?'pos':'neg'}">${h.d>0?'+':''}${h.d}</span></div>`).join(''):'<div class="hrow"><span class="mu">Операций пока нет</span></div>'}</div>
   ${mine.length?`<div class="lab">Мои заказы</div><div class="box">${mine.map(o=>`<button class="hrow" style="width:100%;background:none;border:0;border-bottom:1px solid #3b141d14;text-align:left" onclick="go('order',{id:${o.id}})"><span>Заказ №${o.id}<small>${o.lines.map(l=>esc(l.n)).join(', ')}</small></span><b>${rub(o.paid)}</b></button>`).join('')}</div>`:''}
@@ -569,7 +581,7 @@ async function api(path,body){
   if(!r.ok)throw Object.assign(new Error(j.error||'Ошибка'),{api:true,code:j.code,status:r.status});
   return j;
 }
-function setSrvUser(j){const u=j.user;S.user={srv:1,name:u.name,birth:u.birth,phone:fmtPhone(u.phone),bonus:u.bonus,total:u.total,hist:j.hist||[],since:u.since};saveAll()}
+function setSrvUser(j){const u=j.user;S.user={srv:1,name:u.name,birth:u.birth,phone:fmtPhone(u.phone),bonus:u.bonus,total:u.total,hist:j.hist||[],since:u.since,last:u.last};saveAll()}
 let regBusy=false;
 async function sendCode(again){
   const r=reg;r.name=(r.name||'').trim();
@@ -615,12 +627,12 @@ async function confirmCode(){
 let qrCur='',qrAt=0,qrBusy=false,meAt=0;
 /* тестовый режим без сервера: QR несёт данные карты внутри, панель баристы на этом же сайте его читает */
 const b64u=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-function demoQrMake(){const u=S.user;if(!u.cid){u.cid=Math.random().toString(36).slice(2,12);saveAll()}return 'BZD1.'+b64u({c:u.cid,n:u.name,p:u.phone,b:u.bonus,t:u.total,s:u.since,d:u.birth,e:Date.now()+90000,k:Math.random().toString(36).slice(2,10)})}
+function demoQrMake(){rules();const u=S.user;if(!u.cid){u.cid=Math.random().toString(36).slice(2,12);saveAll()}return 'BZD1.'+b64u({c:u.cid,n:u.name,p:u.phone,b:u.bonus,t:u.total,s:u.since,d:u.birth,e:Date.now()+90000,k:Math.random().toString(36).slice(2,10)})}
 function demoSync(){
   const u=S.user;if(!u||u.srv||!u.cid)return;meAt=Date.now();
   let list=[];try{list=JSON.parse(localStorage.getItem('bz_demo_acc'))||[]}catch(e){}
   const ap=u.applied=u.applied||[];let add=0;
-  list.forEach(a=>{if(a.c!=u.cid||ap.includes(a.id))return;ap.push(a.id);u.bonus+=a.earn;u.total+=a.amount;u.hist.unshift({t:a.t,text:'Заказ на '+a.amount+' ₽',d:a.earn});add+=a.earn});
+  list.forEach(a=>{if(a.c!=u.cid||ap.includes(a.id))return;ap.push(a.id);u.bonus+=a.earn;u.total+=a.amount;u.last=Math.max(u.last||0,a.t);u.hist.unshift({t:a.t,text:'Заказ на '+a.amount+' ₽',d:a.earn});add+=a.earn});
   if(add){saveAll();toast('Начислено +'+add+' бонусов');loadQr();if(!$('#layer').firstChild&&['bonus','home'].includes(R.route))keepDraw()}
 }
 async function loadQr(){
@@ -640,8 +652,9 @@ function sessionLost(){setTok(null);if(S.user&&S.user.srv){S.user=null;saveAll()
 async function syncMe(){
   const u=S.user;if(!u||!u.srv)return;meAt=Date.now();
   try{
-    const j=await api('me'),n=j.user,was=u.bonus;
-    u.bonus=n.bonus;u.total=n.total;u.hist=j.hist;u.name=n.name;saveAll();
+    const j=await api('me'),n=j.user,was=u.bonus,lv0=level(u);
+    u.bonus=n.bonus;u.total=n.total;u.last=n.last;u.hist=j.hist;u.name=n.name;saveAll();
+    if(level(u)<lv0)toast('Уровень сброшен до «'+S.bonus.names[0]+'»: 30 дней без заказов. Бонусы целы');
     if(n.bonus>was){toast('Начислено +'+(n.bonus-was)+' бонусов');qrCur='';loadQr()}
     if(n.bonus!=was&&!$('#layer').firstChild&&['bonus','home'].includes(R.route))keepDraw();
   }catch(e){if(e.api&&e.status==401)sessionLost()}
@@ -666,14 +679,14 @@ function notifs(){
   <button class="pill w" style="margin-top:16px" onclick="closeSheet()">Закрыть</button></div></div>`;
 }
 function tick(){
-  reloadShop();
+  reloadShop();rules();
   const auto=!(S.live&&Date.now()-S.live<20000);   // если на смене есть бариста, статусы меняет он
   let ch=false;
   S.orders.forEach(o=>{
     if(S.mine.includes(o.id)&&o.st==4&&o.spent&&!o.refunded&&S.user&&!S.user.srv){o.refunded=true;ch=true;S.user.bonus+=o.spent;S.user.hist.unshift({t:Date.now(),text:'Возврат бонусов, заказ №'+o.id+' отменён',d:o.spent})}
     if(!S.mine.includes(o.id)||o.st>=3)return;
     if(auto){const e=Date.now()-o.t,n=e>110000?3:e>30000?2:e>8000?1:0;if(n>o.st){o.st=n;ch=true}}
-    if(o.st>=2&&o.st<4&&!o.credited){o.credited=true;ch=true;if(S.user&&!S.user.srv&&o.earn){S.user.bonus+=o.earn;S.user.total+=o.paid;S.user.hist.unshift({t:Date.now(),text:'Заказ №'+o.id,d:o.earn})}}
+    if(o.st>=2&&o.st<4&&!o.credited){o.credited=true;ch=true;if(S.user&&!S.user.srv&&o.earn){S.user.bonus+=o.earn;S.user.total+=o.paid;S.user.last=Date.now();S.user.hist.unshift({t:Date.now(),text:'Заказ №'+o.id,d:o.earn})}}
   });
   const sig=JSON.stringify([!!S.pause,S.orders.filter(o=>S.mine.includes(o.id)).map(o=>o.st)]);
   if(sig!==tick.sig){tick.sig=sig;ch=true}

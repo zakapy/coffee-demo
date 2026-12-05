@@ -9,6 +9,7 @@
 </head>
 <body>
 <div id="root"></div>
+<script src="../js/config.js"></script>
 <script src="../lib/qrcode.js"></script>
 <script src="../js/core.js"></script>
 <script>
@@ -114,11 +115,11 @@ async function doCode(e){
 }
 
 /* ---------- панель ---------- */
-const TABS=[['home','Обзор'],['menu','Меню'],['staff','Сотрудники'],['set','Настройки'],['log','Журнал'],['sec','Безопасность']];
+const TABS=[['home','Обзор'],['menu','Меню'],['clients','Клиенты'],['staff','Сотрудники'],['set','Настройки'],['log','Журнал'],['sec','Безопасность']];
 function panel(){
   if(!session()){logout();return}
   const y=scrollY;
-  const body={home:homeTab,menu:menuTab,staff:staffTab,set:setTab,log:logTab,sec:secTab}[tabNow]();
+  const body={home:homeTab,menu:menuTab,clients:clientsTab,staff:staffTab,set:setTab,log:logTab,sec:secTab}[tabNow]();
   root.innerHTML=`<div class="wrap"><div class="top"><div class="logo">#безповода<small>управление · владелец</small></div><button class="btn o sm" onclick="logout()">Выйти</button></div>
   ${S.pause?`<div class="note" style="background:#f3d3cd;color:#8a2b1c;margin:0 0 12px"><b>Приём заказов приостановлен</b> · ${esc(S.pause.by)}, с ${hm(S.pause.t)}. Причина: ${esc(S.pause.reason)}. <a href="#" onclick="tabNow='home';panel();return false" style="color:inherit">Подробнее</a></div>`:''}
   <div class="nav">${TABS.map(([k,l])=>`<button class="${tabNow==k?'on':''}" onclick="tabNow='${k}';touch();panel();scrollTo(0,0)">${l}</button>`).join('')}</div>${body}</div>`;
@@ -245,7 +246,9 @@ function setTab(){
   ${bo.names.map((n,i)=>`<div class="row"><span>Уровень «${esc(n)}»: начисление, %</span><input class="pi" type="number" min="0" max="30" value="${bo.rates[i]}" onchange="setBonus('rates',${i},this.value)"></div>`).join('')}
   ${bo.names.slice(1).map((n,i)=>`<div class="row"><span>Порог «${esc(n)}», ₽ потрачено</span><input class="pi" type="number" min="0" value="${bo.thresholds[i+1]}" onchange="setBonus('thresholds',${i+1},this.value)"></div>`).join('')}
   <div class="row"><span>Сколько % от баланса бонусов гость может потратить за один заказ, %</span><input class="pi" type="number" min="0" max="100" value="${bo.maxPay}" onchange="setBonus('maxPay',0,this.value)"></div>
-  <div class="row"><span>Приветственный бонус</span><input class="pi" type="number" min="0" value="${bo.welcome}" onchange="setBonus('welcome',0,this.value)"></div></div>`;
+  <div class="row"><span>Приветственный бонус</span><input class="pi" type="number" min="0" value="${bo.welcome}" onchange="setBonus('welcome',0,this.value)"></div>
+  <div class="row"><span>Подарок на день рождения, бонусов</span><input class="pi" type="number" min="0" value="${bo.birthday==null?100:bo.birthday}" onchange="setBonus('birthday',0,this.value)"></div>
+  <p class="mu">Начисляется один раз в год в день рождения гостя, когда он откроет приложение. Если гость 30 дней ничего не покупает, его уровень сбрасывается до первого, бонусы при этом не сгорают.</p></div>`;
 }
 function setCat(i,on){mut(x=>{x.cats[i].on=on?1:0;logAct(x,'Владелец',`Раздел «${x.cats[i].n}»: ${on?'показан':'скрыт'}`)});touch()}
 function setCatGroup(i,g){mut(x=>{x.cats[i].g=g;logAct(x,'Владелец',`Раздел «${x.cats[i].n}» перенесён в «${g}»`)});toast('Сохранено');touch();panel()}
@@ -255,7 +258,55 @@ function setKitchen(k,v){mut(x=>{x.kitchen=x.kitchen||{limit:true,from:9,to:17};
 function setAltMilks(v){const a=v.split(',').map(s=>s.trim()).filter(Boolean);if(!a.length)return toast('Нужен хотя бы один вид');mut(x=>{x.mods.altMilks=a;logAct(x,'Владелец','Изменены виды альтернативного молока')});toast('Сохранено');touch()}
 function setB(k,v){mut(x=>{x.banner[k]=v;logAct(x,'Владелец','Изменён баннер')});toast('Сохранено');touch()}
 function setMod(t,i,v){v=Math.max(0,Math.round(+v)||0);mut(x=>{const m=x.mods;if(t=='syrup')m.syrupP=v;else m.extras[i].p=v;logAct(x,'Владелец','Изменена цена добавки')});toast('Сохранено');touch()}
-function setBonus(k,i,v){v=Math.max(0,Math.round(+v)||0);mut(x=>{if(Array.isArray(x.bonus[k]))x.bonus[k][i]=v;else x.bonus[k]=v;logAct(x,'Владелец','Изменены условия бонусов')});toast('Сохранено');touch()}
+function setBonus(k,i,v){v=Math.max(0,Math.round(+v)||0);mut(x=>{if(Array.isArray(x.bonus[k]))x.bonus[k][i]=v;else x.bonus[k]=v;logAct(x,'Владелец',k=='birthday'?'Подарок на день рождения: '+v+' бонусов':'Изменены условия бонусов')});toast('Сохранено');touch();
+  if(k=='birthday'&&srvTok())srvCall('admin/settings',{birthdayBonus:v}).then(()=>toast('Сохранено на сервере')).catch(e=>toast(e.message))}
+
+/* ---------- клиенты ---------- */
+const SRVK='bz_admin_srv',API=(window.BZ_API||'').replace(/\/$/,''),srvTok=()=>{try{return sessionStorage.getItem(SRVK)}catch(e){return null}};
+let cl={rows:null,err:'',busy:false,q:'',srv:null};
+async function srvCall(path,body,tok){
+  const r=await fetch(API+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(tok||srvTok()?{Authorization:'Bearer '+(tok||srvTok())}:{})},body:JSON.stringify(body||{})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.ok===false){const e=new Error(j.error||'Ошибка сервера');e.status=r.status;throw e}
+  return j;
+}
+async function clLoad(){
+  if(!API||!srvTok())return;cl.busy=true;cl.err='';
+  try{cl.srv=await srvCall('admin/clients');cl.rows=cl.srv.clients}
+  catch(e){cl.err=e.message;if(e.status==401||e.status==403){try{sessionStorage.removeItem(SRVK)}catch(x){}}}
+  cl.busy=false;if(tabNow=='clients'&&!typing())panel();
+}
+async function clLogin(){
+  const l=$('#cl-l').value.trim(),p=$('#cl-p').value;if(!l||!p){cl.err='Введите логин и пароль';return panel()}
+  try{const j=await srvCall('staff/login',{login:l,password:p});if(j.staff.role!='Владелец'){cl.err='Нужна учётная запись владельца';return panel()}
+    sessionStorage.setItem(SRVK,j.token);cl.err='';clLoad()}catch(e){cl.err=e.message;panel()}
+}
+function clOut(){try{sessionStorage.removeItem(SRVK)}catch(e){};cl={rows:null,err:'',busy:false,q:'',srv:null};panel()}
+function clientRows(){
+  if(API&&srvTok())return cl.rows;
+  const lv=c=>{const k=(c.total>0&&Date.now()-(c.last||c.since)>30*864e5)?0:S.bonus.thresholds.reduce((a,t,i)=>c.total>=t?i:a,0);return S.bonus.names[k]};
+  return Object.values(S.clients||{}).map(c=>({name:c.name,phone:c.phone,bonus:c.bonus,level:lv(c),since:c.since,last:c.last,birth:c.birth})).sort((a,b)=>b.since-a.since);
+}
+const dmy=t=>t?new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}):'нет заказов';
+function clientsTab(){
+  const srvOn=!!API,authedSrv=srvOn&&!!srvTok();
+  if(authedSrv&&cl.rows===null&&!cl.busy)clLoad();
+  let top='';
+  if(srvOn&&!authedSrv)return `<div class="card w"><h3 style="margin-bottom:6px">Клиенты</h3><p class="mu">Чтобы увидеть всех зарегистрированных гостей, войдите в серверную часть (логин и пароль владельца, заданные в настройках сервера).</p>
+    <input type="text" id="cl-l" placeholder="Логин" autocomplete="username"><input type="password" id="cl-p" placeholder="Пароль" autocomplete="current-password" onkeydown="if(event.key=='Enter')clLogin()">
+    ${cl.err?`<p class="err">${esc(cl.err)}</p>`:''}<button class="pill w" onclick="clLogin()">Войти</button></div>`;
+  const all=clientRows();
+  if(all===null)return `<div class="card w"><p class="mu">${cl.err?esc(cl.err):'Загружаем клиентов…'}</p></div>`;
+  const q=cl.q.trim().toLowerCase(),rows=q?all.filter(c=>(c.name+' '+c.phone).toLowerCase().includes(q)):all;
+  const tot=all.reduce((a,c)=>a+c.bonus,0);
+  return `<div class="kpi"><div><span>Клиентов</span><b>${all.length}</b></div><div><span>Бонусов у клиентов</span><b>${tot.toLocaleString('ru-RU')}</b></div><div><span>В среднем на клиента</span><b>${all.length?Math.round(tot/all.length):0}</b></div></div>
+  <div class="card w"><h3 style="margin-bottom:8px">Все клиенты</h3>
+  <input type="text" id="cl-q" placeholder="Поиск по имени или телефону" value="${esc(cl.q)}" oninput="cl.q=this.value;clFilter()">
+  <div id="cl-list">${clList(rows)}</div>
+  <p class="mu">${authedSrv?'Данные с сервера. <a href="#" onclick="clLoad();return false">Обновить</a> · <a href="#" onclick="clOut();return false">Выйти из сервера</a>':'Тестовый режим: видны карты, созданные в этом браузере. С включённым сервером здесь будут все клиенты.'}</p>${cl.err?`<p class="err">${esc(cl.err)}</p>`:''}</div>`;
+}
+function clList(rows){return rows.length?rows.map(c=>`<div class="row" style="align-items:flex-start"><span><b>${esc(c.name)}</b><br><span class="mu">${esc(c.phone)} · «${esc(c.level)}» · последний заказ: ${dmy(c.last)}</span></span><b>${c.bonus.toLocaleString('ru-RU')}</b></div>`).join(''):'<p class="mu">Никого не найдено</p>'}
+function clFilter(){const a=clientRows()||[],q=cl.q.trim().toLowerCase();$('#cl-list').innerHTML=clList(q?a.filter(c=>(c.name+' '+c.phone).toLowerCase().includes(q)):a)}
 /* журнал */
 function logTab(){
   return `<div class="card w"><h3 style="margin-bottom:6px">Журнал действий</h3>${S.log.length?S.log.slice(0,60).map(l=>`<div class="row"><span><b>${esc(l.who)}</b><div class="mu">${esc(l.text)}</div></span><span class="mu">${new Date(l.t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}, ${hm(l.t)}</span></div>`).join(''):'<p class="mu">Пока пусто. Здесь видно, кто и что менял.</p>'}</div>`;
